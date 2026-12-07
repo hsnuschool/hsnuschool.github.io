@@ -6,10 +6,18 @@ import { getJSZip } from '../core/loader.js';
 
 const esc = s => String(s).replace(/[\\;,:"]/g, m => '\\' + m);
 
+// 純文字轉成說明頁網址：文字放在 # 後面（不會傳到伺服器），iPhone 掃描會開網頁而不是丟去搜尋
+export const PAGE_BASE = /\.github\.io$/i.test(location.hostname) ? location.origin : 'https://hsnuschool.github.io';
+export function textToPageUrl(text) {
+  const bytes = new TextEncoder().encode(text.replace(/\r/g, ''));
+  let bin = ''; for (const b of bytes) bin += String.fromCharCode(b);
+  return `${PAGE_BASE}/t/#b.` + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 export function buildContent(type, d) {
   switch (type) {
     case 'url': { let u = (d.url || '').trim(); if (u && !/^[a-z][\w+.-]*:/i.test(u)) u = 'https://' + u; return u; }
-    case 'text': return d.text || '';
+    case 'text': return d.text && d.asPage ? textToPageUrl(d.text) : (d.text || '');
     case 'wifi': return `WIFI:T:${d.enc || 'WPA'};S:${esc(d.ssid || '')};${d.enc === 'nopass' ? '' : `P:${esc(d.pass || '')};`}${d.hidden ? 'H:true;' : ''};`;
     case 'email': {
       const qs = [d.subject && 'subject=' + encodeURIComponent(d.subject), d.body && 'body=' + encodeURIComponent(d.body)].filter(Boolean).join('&');
@@ -103,7 +111,7 @@ async function verifyDecode(canvas, expected) {
 }
 
 export function render(root, t) {
-  const d = { url: 'https://', text: '', ssid: '', pass: '', enc: 'WPA', hidden: false, email: '', subject: '', body: '', name: '', org: '', title: '', tel: '', web: '' };
+  const d = { url: 'https://', text: '', asPage: true, ssid: '', pass: '', enc: 'WPA', hidden: false, email: '', subject: '', body: '', name: '', org: '', title: '', tel: '', web: '' };
   const o = { type: 'url', fg: '#111111', bg: '#ffffff', size: 1024, margin: 4, ecl: 'M', logo: null, logoScale: 0.2, logoDataUrl: null, caption: '', dots: false };
 
   root.append(toolHeader(t, { extra: '製作網址、文字、Wi-Fi、名片、Email 的 QR Code，可改顏色、加 Logo 與標題，也能從 Excel／CSV 清單一次產生上百個。' }));
@@ -135,7 +143,11 @@ export function render(root, t) {
   const inp = (key, attrs = {}) => h('input', { type: 'text', value: d[key], ...attrs, oninput: e => { d[key] = e.target.value; update(); } });
   const forms = {
     url: h('div', { class: 'fields' }, field('網址', inp('url', { type: 'url', placeholder: 'https://' }), { wide: true })),
-    text: h('div', { class: 'fields' }, field('文字內容', h('textarea', { oninput: e => { d.text = e.target.value; update(); } }), { wide: true })),
+    text: h('div', {},
+      h('div', { class: 'fields' }, field('文字內容', h('textarea', { placeholder: '第一行：作品名稱\n第二行起：作者、材質、尺寸\n（空一行）\n創作理念…', oninput: e => { d.text = e.target.value; update(); } }), { wide: true, hint: '格式建議：第一行標題，接著作者等資訊，空一行後寫內文，說明頁會自動排版。' })),
+      checkbox('轉成說明頁連結（建議：iPhone 掃描才會顯示文字，不會變成搜尋）', d.asPage, v => { d.asPage = v; update(); }),
+      h('p', { class: 'muted', style: { fontSize: '.82rem', margin: '4px 0 0' } }, '文字仍然存在 QR Code 裡，本站不保存任何資料；掃描時需要網路。取消勾選則為純文字（不用網路，但 iPhone 相機會當成搜尋）。'),
+      h('button', { type: 'button', class: 'btn small', style: { marginTop: '8px' }, onclick: () => { if (!d.text.trim()) return toast('請先輸入文字', 'err'); window.open(textToPageUrl(d.text), '_blank', 'noopener'); } }, '預覽說明頁 ↗')),
     wifi: h('div', { class: 'fields' }, field('網路名稱（SSID）', inp('ssid')), field('密碼', inp('pass')),
       field('加密方式', select([['WPA', 'WPA／WPA2／WPA3'], ['WEP', 'WEP'], ['nopass', '無密碼']], d.enc, v => { d.enc = v; update(); })),
       h('div', { class: 'field' }, h('span', {}, ' '), checkbox('隱藏的網路', false, v => { d.hidden = v; update(); }))),
@@ -179,7 +191,7 @@ export function render(root, t) {
         h('button', { class: 'btn', onclick: () => { if (!current) return toast('請先輸入內容', 'err'); saveAsFile(new Blob([buildSVG(o, o.logoDataUrl)], { type: 'image/svg+xml' }), 'qrcode.svg'); } }, '儲存 SVG（向量）…'))));
 
   // 批次
-  let rows = [], header = [], colContent = 0, colCaption = -1, colName = -1, batchFmt = 'png';
+  let rows = [], header = [], colContent = 0, colCaption = -1, colName = -1, batchFmt = 'png', batchAsPage = true;
   const tableBox = h('div');
   const batchStatus = h('div', { class: 'muted' });
   const renderTable = () => {
@@ -218,7 +230,8 @@ export function render(root, t) {
       let okCount = 0; const errs = [];
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
-        const content = String(r[colContent] ?? '').trim();
+        let content = String(r[colContent] ?? '').trim();
+        if (content && batchAsPage && !/^[a-z][\w+.-]*:/i.test(content)) content = textToPageUrl(content);
         if (!content) { errs.push(`第 ${i + 1} 筆內容空白`); continue; }
         const oo = { ...o, content, caption: colCaption >= 0 ? String(r[colCaption] ?? '') : o.caption };
         let base = sanitizeName(colName >= 0 && r[colName] ? r[colName] : `qr_${String(i + 1).padStart(3, '0')}`);
@@ -248,7 +261,8 @@ export function render(root, t) {
         try { loadRows(await readTableFile(f)); } catch (err) { toast(err.message, 'err'); }
       } })),
       h('button', { class: 'btn', type: 'button', onclick: template }, '下載範本 CSV'),
-      h('label', { class: 'check' }, hasHeader, '第一列是欄位名稱')),
+      h('label', { class: 'check' }, hasHeader, '第一列是欄位名稱'),
+      checkbox('文字內容轉成說明頁連結（iPhone 適用）', batchAsPage, v => { batchAsPage = v; })),
     tableBox,
     h('div', { class: 'actions' }, genBtn), batchStatus);
 

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>作品說明｜附中數位百寶箱</title>
+<!--
+  文字卡片頁：QR Code 內的文字放在網址 # 後面（不會傳到伺服器），
+  本頁在手機上解碼並排版顯示。格式：#b.<base64url(UTF-8 文字)>
+-->
+<style>
+  :root { --bg: #f6f8fa; --card: #fff; --ink: #0f2236; --muted: #5a6b7d; --line: #e1e7ee; --accent: #1f7fd1; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0c1520; --card: #121e2b; --ink: #e4edf5; --muted: #93a6b8; --line: #213345; --accent: #6db6f0; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.85 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+  main { flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 20px 32px; }
+  article { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: clamp(22px, 6vw, 40px); }
+  .bar { width: 36px; height: 4px; border-radius: 2px; background: var(--accent); margin-bottom: 18px; }
+  h1 { font-size: clamp(1.5rem, 6vw, 2rem); line-height: 1.3; margin: 0 0 .35em; letter-spacing: .02em; }
+  .meta { color: var(--muted); font-size: .92rem; line-height: 1.7; margin: 0 0 1.4em; padding-bottom: 1.2em; border-bottom: 1px solid var(--line); white-space: pre-line; }
+  .body p { margin: 0 0 1em; white-space: pre-line; text-align: justify; }
+  .tools { display: flex; gap: 8px; margin-top: 18px; }
+  button { font: inherit; font-size: .9rem; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  button:active { transform: scale(.98); }
+  .size button { padding: 10px 14px; }
+  footer { text-align: center; color: var(--muted); font-size: .75rem; padding: 0 20px 24px; }
+  footer a { color: inherit; }
+  .err { color: var(--muted); text-align: center; padding: 40px 0; }
+</style>
+</head>
+<body>
+<main>
+  <article id="card"><p class="err">正在載入…</p></article>
+  <div class="tools">
+    <button type="button" id="copy">複製文字</button>
+    <span class="size"><button type="button" id="smaller" aria-label="縮小字體">A−</button> <button type="button" id="bigger" aria-label="放大字體">A＋</button></span>
+  </div>
+</main>
+<footer>以 <a href="/">附中數位百寶箱</a> QR Code 工具製作・內容儲存在 QR Code 中，本站不保存任何資料</footer>
+<script>
+{
+  const card = document.getElementById('card');
+  let text = '';
+  try {
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (h.startsWith('b.')) {
+      const b = h.slice(2).replace(/-/g, '+').replace(/_/g, '/');
+      const bin = atob(b + '==='.slice((b.length + 3) % 4));
+      text = new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+    } else text = h;
+  } catch (e) { text = ''; }
+  const el = (tag, cls, t) => { const e = document.createElement(tag); if (cls) e.className = cls; if (t != null) e.textContent = t; return e; };
+  card.textContent = '';
+  if (!text.trim()) {
+    card.append(el('p', 'err', '這個 QR Code 沒有內容，或連結不完整。'));
+  } else {
+    // 排版：第一行為標題；標題後、第一個空行前為作者／材質等資訊；其餘為內文
+    const blocks = text.replace(/\r/g, '').trim().split(/\n\s*\n/);
+    const head = blocks.shift().split('\n');
+    const title = head.shift();
+    document.title = title.slice(0, 40) + '｜作品說明';
+    card.append(el('div', 'bar'), el('h1', '', title));
+    if (head.length) card.append(el('p', 'meta', head.join('\n')));
+    const body = el('div', 'body');
+    for (const b of blocks) body.append(el('p', '', b.trim()));
+    if (!head.length && !blocks.length) card.querySelector('h1').style.fontSize = '1.25rem';
+    card.append(body);
+  }
+  document.getElementById('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(text); document.getElementById('copy').textContent = '已複製'; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents(card); getSelection().removeAllRanges(); getSelection().addRange(r); }
+  };
+  let fs = 17;
+  const setFs = d => { fs = Math.min(26, Math.max(14, fs + d)); document.body.style.fontSize = fs + 'px'; };
+  document.getElementById('bigger').onclick = () => setFs(2);
+  document.getElementById('smaller').onclick = () => setFs(-2);
+}
+</script>
+</body>
+</html>

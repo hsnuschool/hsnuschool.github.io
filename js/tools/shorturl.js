@@ -6,7 +6,7 @@ import { drawQR, buildSVG } from './qrcode.js';
 import { canvasToBlob } from '../core/image.js';
 import { readTableFile } from '../core/table-import.js';
 
-const RESERVED = new Set(['css', 'js', 'vendor', 'tests', 'index', 'index.html', 'readme', 'readme.md', '404', '404.html', 'links', 'links.json', 'admin', 'api', 'assets', 'about', 'favicon.ico', 'robots.txt', 'build-version.py', 'license']);
+const RESERVED = new Set(['css', 'js', 'vendor', 'tests', 'index', 'index.html', 'readme', 'readme.md', '404', '404.html', 'links', 'links.json', 'admin', 'api', 'assets', 'about', 'favicon.ico', 'robots.txt', 'build-version.py', 'license', 't']);
 const SHORTENERS = /(^|\.)(bit\.ly|tinyurl\.com|reurl\.cc|ppt\.cc|goo\.gl|t\.co|is\.gd|cutt\.ly|lihi\d?\.(cc|com)|rebrand\.ly|ow\.ly|shorturl\.at|s\.id)$/i;
 
 const store = {
