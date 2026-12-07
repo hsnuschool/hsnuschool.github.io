@@ -49,6 +49,7 @@ export const TOOLS = [
   { id: 'whisper', cat: 'text', icon: 'mic', title: '本機語音轉逐字稿', desc: '本機 Whisper 模型辨識影片／音訊', status: P, phase: 3 },
   // 教學與升學
   { id: 'picker', cat: 'teach', icon: 'dice', title: '隨機抽籤／點名／分組', desc: '匯入名單、不重複抽籤、自訂每組人數', keywords: '抽籤 點名 分組 隨機 座號', status: R, module: 'picker' },
+  { id: 'seating', cat: 'teach', icon: 'seat', title: '教室座位表', desc: '隨機排座位、鎖定、空位、交換，可列印', keywords: '座位 排座位 座位表 教室', status: R, module: 'seating' },
   { id: 'timer', cat: 'teach', icon: 'clock', title: '課堂計時器', desc: '倒數、碼表、全螢幕、日期天數計算', keywords: '計時 倒數 碼表 天數 日期', status: R, module: 'timer' },
   { id: 'idphoto', cat: 'teach', icon: 'user', title: '證件照工具', desc: '一吋、兩吋裁切，指定 KB，4×6 排版列印', keywords: '大頭照 證件照 一吋 兩吋 備審', status: R, module: 'idphoto' },
   { id: 'print-size', cat: 'teach', icon: 'ruler', title: '印刷尺寸與色彩換算', desc: 'A0–A6、公分英吋像素、DPI、色碼互轉', keywords: 'A4 A3 dpi 解析度 cmyk rgb hex 尺寸', status: R, module: 'print-size' },
@@ -87,6 +88,7 @@ export const ICONS = {
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   cc: '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 10.5a2.5 2.5 0 1 0 0 3M17 10.5a2.5 2.5 0 1 0 0 3"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  seat: '<rect x="3" y="3" width="18" height="4" rx="1"/><rect x="3" y="11" width="5" height="4" rx="1"/><rect x="9.5" y="11" width="5" height="4" rx="1"/><rect x="16" y="11" width="5" height="4" rx="1"/><rect x="3" y="17" width="5" height="4" rx="1"/><rect x="9.5" y="17" width="5" height="4" rx="1"/><rect x="16" y="17" width="5" height="4" rx="1"/>',
   dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/>',
   clock: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
   user: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7 18a5 5 0 0 1 10 0"/>',

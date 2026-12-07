@@ -324,3 +324,27 @@ mark { background: #ffe58a; color: #111; border-radius: 2px; padding: 0 1px; }
 .swatch { border: 1px solid rgba(0,0,0,.08); border-radius: 10px; min-height: 84px; padding: 10px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 2px; cursor: pointer; font: inherit; text-align: left; }
 .swatch b { font-size: .88rem; } .swatch small { font-size: .7rem; opacity: .85; }
 .swatch-big { height: 150px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 1.3rem; border: 1px solid var(--line); }
+
+/* 座位表 */
+.seat-chart { display: flex; flex-direction: column; gap: 12px; }
+.seat-title { text-align: center; font-weight: 700; font-size: 1.15rem; }
+.seat-desk { align-self: center; width: min(320px, 60%); text-align: center; padding: 10px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-2); font-weight: 700; letter-spacing: .1em; }
+.seat-grid { display: grid; gap: 8px; }
+.seat { position: relative; min-height: 58px; padding: 6px 4px; border: 1.5px solid var(--text); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: clamp(.72rem, 1.6vw, .95rem); font-weight: 600; cursor: pointer; display: grid; place-items: center; line-height: 1.25; word-break: break-all; }
+.seat:hover { border-color: var(--accent); }
+.seat.empty .seat-name { color: var(--muted); font-weight: 400; }
+.seat.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+.seat.locked { background: var(--warn-soft); }
+.seat.off { border-style: dashed; border-color: var(--line-2); background: var(--surface-2); color: var(--muted); font-weight: 400; }
+.seat-lock { position: absolute; top: 2px; right: 3px; font-size: .62rem; font-weight: 700; color: var(--warn); }
+@media (max-width: 520px) { .seat { min-height: 48px; padding: 4px 2px; } .seat-grid { gap: 5px; } }
+@media print {
+  .tool-head, .no-print, #toasts, .hsnu-family { display: none !important; }
+  .seating-layout { display: block !important; }
+  .panel { border: 0 !important; padding: 0 !important; }
+  .seat { border-color: #000 !important; color: #000 !important; background: #fff !important; min-height: 70px; font-size: 14pt; }
+  .seat-desk { background: #eee !important; color: #000 !important; }
+}
+.seat-name { display: flex; flex-direction: column; align-items: center; gap: 1px; word-break: keep-all; overflow-wrap: anywhere; }
+.seat-name small { font-size: .72em; font-weight: 500; color: var(--muted); }
+.seat.sel .seat-name small { color: rgba(255,255,255,.8); }
