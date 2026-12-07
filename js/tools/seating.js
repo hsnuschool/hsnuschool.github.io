@@ -89,7 +89,7 @@ export function render(root, t) {
   function seatLabel(s) {
     if (s.off) return h('span', { class: 'seat-name' }, '空位');
     if (!s.name) return h('span', { class: 'seat-name' }, '—');
-    const m = s.name.match(/^(\d{1,3})[\s.、_-]+(.+)$/);
+    const m = /^\d{1,3}\s*號$/.test(s.name) ? null : s.name.match(/^(\d{1,3})[\s.、_-]+(.+)$/);
     return m ? h('span', { class: 'seat-name' }, h('small', {}, m[1]), h('span', {}, m[2])) : h('span', { class: 'seat-name' }, s.name);
   }
   function swap(a, b) {
@@ -137,7 +137,7 @@ export function render(root, t) {
       g.fillStyle = s.off ? '#f2f4f6' : '#ffffff'; g.fillRect(x, y, cw, ch);
       g.strokeStyle = s.off ? '#d5dbe1' : '#0f2236'; g.lineWidth = 2; g.setLineDash(s.off ? [8, 6] : []); g.strokeRect(x + 1, y + 1, cw - 2, ch - 2); g.setLineDash([]);
       g.fillStyle = s.off ? '#9aa8b5' : '#0f2236';
-      const m = (s.name || '').match(/^(\d{1,3})[\s.、_-]+(.+)$/);
+      const m = /^\d{1,3}\s*號$/.test(s.name || '') ? null : (s.name || '').match(/^(\d{1,3})[\s.、_-]+(.+)$/);
       const txt = s.off ? '' : m ? m[2] : (s.name || '');
       let fs = 32; g.font = `600 ${fs}px ${FONT}`;
       while (g.measureText(txt).width > cw - 16 && fs > 14) { fs -= 2; g.font = `600 ${fs}px ${FONT}`; }
@@ -173,7 +173,7 @@ export function render(root, t) {
           h('button', { class: 'btn small', onclick: () => {
             const a = parseInt(rangeA.value) || 1, b = parseInt(rangeB.value) || a;
             if (Math.abs(b - a) > 143) return toast('一次最多 144 號', 'err');
-            ta.value = Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => String(Math.min(a, b) + i).padStart(2, '0')).join('\n');
+            ta.value = Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => String(Math.min(a, b) + i).padStart(2, '0') + '號').join('\n');
             updNames(); draw(); toast(`已產生 ${names.length} 個座號`);
           } }, '產生')),
         h('div', { class: 'row', style: { marginTop: '8px' } },
