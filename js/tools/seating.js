@@ -1,5 +1,6 @@
 // 教室座位表：隨機排座位、鎖定座位、設定空位、點選交換、輸出圖片／Excel／列印
 import { h, toolHeader, field, numberInput, checkbox, segmented, toast, saveAsFile } from '../core/ui.js';
+
 import { readTableFile } from '../core/table-import.js';
 import { shuffle, parseNames } from './picker.js';
 import { makeCanvas, canvasToBlob, releaseCanvas } from '../core/image.js';
@@ -40,6 +41,7 @@ export function render(root, t) {
   // ── 名單 ──
   const ta = h('textarea', { rows: 9, placeholder: '一行一位，例如：\n01 王小明\n02 林小華' }, names.join('\n'));
   const cnt = h('span', { class: 'muted' }, '');
+  const rangeA = numberInput(1, { min: 1, style: { width: '84px' } }), rangeB = numberInput(30, { min: 1, style: { width: '84px' } });
   const frontTa = h('textarea', { rows: 3, placeholder: '需要坐前排的同學（選填，一行一位，例如視力或身高考量）', style: { minHeight: '70px' } }, front.join('\n'));
   const updNames = () => { names = parseNames(ta.value); front = parseNames(frontTa.value); cnt.textContent = `${names.length} 人・座位 ${seats.filter(s => !s.off).length} 個`; persist(); };
   ta.addEventListener('input', updNames); frontTa.addEventListener('input', updNames);
@@ -166,6 +168,14 @@ export function render(root, t) {
       h('div', { class: 'panel' },
         h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h3', { style: { margin: 0 } }, '名單'), cnt),
         h('div', { style: { marginTop: '10px' } }, ta),
+        h('div', { class: 'row', style: { marginTop: '10px' } },
+          h('span', { class: 'muted' }, '快速產生座號'), rangeA, h('span', {}, '到'), rangeB,
+          h('button', { class: 'btn small', onclick: () => {
+            const a = parseInt(rangeA.value) || 1, b = parseInt(rangeB.value) || a;
+            if (Math.abs(b - a) > 143) return toast('一次最多 144 號', 'err');
+            ta.value = Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => String(Math.min(a, b) + i).padStart(2, '0')).join('\n');
+            updNames(); draw(); toast(`已產生 ${names.length} 個座號`);
+          } }, '產生')),
         h('div', { class: 'row', style: { marginTop: '8px' } },
           h('label', { class: 'btn small' }, '匯入 Excel／CSV', h('input', { type: 'file', class: 'hidden', accept: '.csv,.txt,.xlsx', onchange: async e => {
             const f = e.target.files[0]; e.target.value = ''; if (!f) return;
