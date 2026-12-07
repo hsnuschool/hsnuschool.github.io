@@ -72,6 +72,7 @@ svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-widt
 .icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .footer { color: var(--muted); font-size: .8rem; padding: 22px max(20px, calc((100vw - 1200px) / 2 + 20px)) 32px; border-top: 1px solid var(--line); background: var(--surface); }
 .footer p { margin: 0; max-width: 760px; }
+#ver { margin-left: .6em; opacity: .7; }
 
 /* 首頁 */
 .hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px 48px; align-items: end; padding: 12px 0 28px; border-bottom: 1px solid var(--line); margin-bottom: 28px; }
