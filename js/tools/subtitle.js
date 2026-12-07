@@ -14,12 +14,22 @@ async function s2t(text) {
 }
 
 export function render(root, t) {
-  const o = { removeTags: true, dedupe: true, mergeSentences: true, oneLine: true, s2t: false, timestamps: false, paragraphs: true, format: 'txt' };
+  const o = { removeTags: true, dedupe: true, mergeSentences: true, oneLine: true, s2t: true, timestamps: false, paragraphs: true, format: 'txt' };
   let sources = []; // { name, text }
   let cues = [];
   let dirty = false;
 
-  root.append(toolHeader(t, { extra: '整理 YouTube 逐字稿或字幕檔：移除重複、合併破碎句子、簡體轉繁體、搜尋與編輯，再匯出 TXT、SRT、VTT、Word 或 PDF。' }));
+  root.append(toolHeader(t, { extra: '把 YouTube 上亂糟糟的逐字稿或字幕，整理成好讀的文章或字幕檔。' }));
+  const SAMPLE = '0:00\n大家好欢迎来到\n0:02\n大家好欢迎来到\n今天的美术课\n0:04\n今天的美术课\n我们要介绍包豪斯\n0:07\n[音乐]\n0:09\n包豪斯成立于1919年\n0:12\n它改变了现代设计';
+  root.append(h('div', { class: 'panel' },
+    h('h3', {}, '這個工具可以幫你做什麼？'),
+    h('ul', { style: { margin: '0 0 10px', paddingLeft: '1.2em' } },
+      h('li', {}, h('b', {}, '做講義或筆記：'), '把影片的逐字稿變成一段一段的文章，存成 Word 再編輯。'),
+      h('li', {}, h('b', {}, '整理亂掉的字幕：'), 'YouTube 自動字幕常常每句重複、斷在奇怪的地方、還是簡體字，一鍵整理乾淨。'),
+      h('li', {}, h('b', {}, '轉換字幕檔：'), 'SRT、VTT、TXT 互轉，給剪片軟體或上傳影片使用。')),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', onclick: () => { paste.value = SAMPLE; sources = []; renderSources(); process(); paste.scrollIntoView({ behavior: 'smooth', block: 'start' }); toast('已載入範例：上方是原始逐字稿，往下看整理後的結果'); } }, '用範例試試看'),
+      h('span', { class: 'muted', style: { fontSize: '.85rem' } }, '本工具不會自動下載 YouTube 字幕，需要你從 YouTube 複製後貼上（方法見下方）。'))));
 
   // ── YouTube 區 ──
   const ytInfo = h('div');
@@ -63,7 +73,7 @@ export function render(root, t) {
 
   // ── 設定 ──
   const opt = (label, key) => checkbox(label, o[key], v => { o[key] = v; process(); });
-  const settings = h('div', { class: 'panel' }, h('h3', {}, '整理選項'),
+  const settings = h('div', { class: 'panel' }, h('h3', {}, '② 整理選項（已預設好，通常不用改）'),
     h('div', { class: 'fields' },
       h('div', { class: 'field' }, opt('移除重複字幕（含自動字幕滾動重複）', 'dedupe'), opt('合併破碎句子', 'mergeSentences'), opt('每段字幕合成一行', 'oneLine')),
       h('div', { class: 'field' }, opt('移除 [音樂]、[掌聲] 等標記', 'removeTags'), opt('簡體中文轉繁體（台灣用語）', 's2t'), h('small', { class: 'muted' }, '簡轉繁首次使用需下載字典（約 1 MB），文字不會上傳')),
@@ -164,15 +174,21 @@ export function render(root, t) {
   };
 
   root.append(
-    h('div', { class: 'panel' }, h('h3', {}, '① 從 YouTube 開始（選用）'), field('YouTube 網址', ytInput, { wide: true }), ytInfo),
-    h('div', { class: 'panel' }, h('h3', {}, '② 貼上逐字稿，或匯入字幕檔'),
+    h('details', { class: 'panel' }, h('summary', { style: { cursor: 'pointer', fontWeight: 700 } }, '怎麼從 YouTube 複製逐字稿？（電腦版 3 步驟）'),
+      h('ol', { style: { paddingLeft: '1.3em', marginTop: '12px' } },
+        h('li', {}, '在電腦打開 YouTube 影片，點影片下方的說明文字展開，往下找到「顯示轉錄稿」按鈕並按下。'),
+        h('li', {}, '右側會出現逐字稿，用滑鼠從第一行拖曳到最後一行全部選取，按 Ctrl＋C（Mac 按 Cmd＋C）複製。'),
+        h('li', {}, '回到這裡，在下方文字框按 Ctrl＋V 貼上，就會自動整理。')),
+      h('p', { class: 'muted', style: { fontSize: '.88rem' } }, '找不到「顯示轉錄稿」代表這部影片沒有字幕，本工具不會自己編造內容。自己上傳的影片，也可以到 YouTube 工作室 →「字幕」下載 SRT 檔再匯入。'),
+      field('（選用）貼上影片網址，可產生開啟連結與說明', ytInput, { wide: true }), ytInfo),
+    h('div', { class: 'panel' }, h('h3', {}, '① 貼上逐字稿，或匯入字幕檔'),
       paste,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', onclick: () => fileInput.click() }, '匯入字幕檔（SRT／VTT／TXT，可多選）'), fileInput,
         h('button', { class: 'btn', onclick: () => { paste.value = ''; sources = []; renderSources(); process(); } }, '清除')),
       srcList),
     settings,
-    h('div', { class: 'panel' }, h('h3', {}, '③ 檢視、搜尋與編輯'),
+    h('div', { class: 'panel' }, h('h3', {}, '③ 整理結果：檢視、搜尋、編輯、儲存'),
       h('div', { class: 'row', style: { justifyContent: 'space-between' } }, fmtSeg, stats),
       h('div', { style: { margin: '10px 0' } }, searchIn, searchOut),
       editor,

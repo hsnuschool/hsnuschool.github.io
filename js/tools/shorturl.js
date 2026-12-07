@@ -63,14 +63,14 @@ export function render(root, t) {
   let token = store.get('gh-token');
   let links = {}; let linksSha = null;
 
-  root.append(toolHeader(t, { net: true, badgeText: '需連網・只有管理者可建立', extra: '把長網址變成好記的短網址，例如 hsnuschool.github.io/form。適合表單、活動報名、作品集連結，也能直接產生 QR Code。' }));
+  root.append(toolHeader(t, { net: true, badgeText: '只有管理老師可以建立', extra: '把長網址變成好記的短網址，例如 hsnuschool.github.io/form。適合表單、活動報名、作品集連結，也能直接產生 QR Code。' }));
 
   const api = async (path, opts = {}) => {
     const r = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/${path}`, {
       ...opts, headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28', ...(opts.headers || {}) },
     });
-    if (r.status === 401) throw new Error('權杖無效或已過期，請重新設定');
-    if (r.status === 403) throw new Error('權杖沒有寫入權限，或組織尚未核准此權杖');
+    if (r.status === 401) throw new Error('管理金鑰無效或已過期，請重新取得');
+    if (r.status === 403) throw new Error('管理金鑰權限不足：請確認 Contents 設為 Read and write，或到組織核准此金鑰');
     return r;
   };
   async function loadLinks() {
@@ -110,33 +110,39 @@ export function render(root, t) {
     delete links[code];
   }
 
-  // ── 訪客說明 ──
+  // ── 說明（一般師生） ──
+  const host = cfg.base.replace(/^https?:\/\//, '');
   const publicInfo = h('div', { class: 'panel' },
-    h('h3', {}, '如何使用'),
-    h('p', { class: 'muted' }, '短網址由網站管理老師建立。需要短網址的師生，請把長網址和想要的代碼交給管理老師。'),
-    h('p', { class: 'muted', style: { marginBottom: 0 } }, `短網址格式：${cfg.base.replace(/^https?:\/\//, '')}/代碼，例如 ${cfg.base.replace(/^https?:\/\//, '')}/art2027`));
+    h('h3', {}, '短網址是什麼？'),
+    h('p', {}, '把又長又難記的網址，變成短短一行，方便寫在黑板、海報或做成 QR Code。'),
+    h('table', { class: 'simple', style: { margin: '6px 0 12px' } },
+      h('tr', {}, h('th', { style: { width: '5em' } }, '原本'), h('td', { style: { wordBreak: 'break-all', color: 'var(--muted)' } }, 'https://docs.google.com/forms/d/e/1FAIpQLSf8x9K2mZ.../viewform?usp=sf_link')),
+      h('tr', {}, h('th', {}, '變成'), h('td', {}, h('b', {}, host + '/form')))),
+    h('div', { class: 'note' }, h('b', {}, '一般師生：'), '短網址由網站管理老師統一建立，以防被拿去做詐騙連結。需要的話，請把「原本的長網址」和「想要的短代碼（英文或數字）」交給管理老師。'));
 
-  // ── 管理者登入 ──
-  const tokenIn = h('input', { type: 'password', placeholder: 'github_pat_ 開頭的權杖', autocomplete: 'off' });
+  // ── 管理者登入（收合，只有管理老師需要） ──
+  const tokenIn = h('input', { type: 'password', placeholder: '貼上 github_pat_ 開頭的金鑰', autocomplete: 'off' });
   let remember = false;
-  const loginPanel = h('div', { class: 'panel' },
-    h('h3', {}, '管理者設定'),
-    h('p', { class: 'muted' }, `只有擁有「${cfg.owner}/${cfg.repo}」寫入權限的人才能建立短網址。權杖只存在這台裝置的瀏覽器，不會傳到 GitHub 以外的地方。`),
-    h('div', { class: 'fields' }, field('GitHub 權杖（Fine-grained token）', tokenIn, { wide: true })),
-    checkbox('在這台電腦記住（公用電腦請勿勾選）', false, v => { remember = v; }),
+  const loginPanel = h('details', { class: 'panel' },
+    h('summary', { style: { cursor: 'pointer', fontWeight: 700 } }, '管理老師登入'),
+    h('p', { class: 'muted', style: { marginTop: '12px' } }, '建立短網址需要一把「管理金鑰」，用來證明你是這個網站的管理者。金鑰只存在你這台裝置，不會寫在網站上，別人無法使用。'),
+    h('div', { class: 'fields' }, field('管理金鑰', tokenIn, { wide: true })),
+    checkbox('在這台電腦記住（學校公用電腦請勿勾選）', false, v => { remember = v; }),
     h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: async () => {
-      token = tokenIn.value.trim(); if (!token) return toast('請貼上權杖', 'err');
-      try { await loadLinks(); store.set('gh-token', token, remember); tokenIn.value = ''; showAdmin(); toast('已登入管理模式'); }
-      catch (e) { token = ''; toast(e.message, 'err'); }
-    } }, '進入管理模式')),
-    h('details', { style: { marginTop: '12px' } }, h('summary', { style: { cursor: 'pointer', color: 'var(--accent)' } }, '如何取得權杖？（約 3 分鐘，只需做一次）'),
-      h('ol', { style: { paddingLeft: '1.3em', fontSize: '.92rem' } },
-        h('li', {}, 'GitHub 右上角頭像 → Settings → 最下方 Developer settings → Personal access tokens → Fine-grained tokens → Generate new token'),
-        h('li', {}, `Token name 隨意（例如「短網址」）；Expiration 建議 1 年；Resource owner 選「${cfg.owner}」`),
-        h('li', {}, `Repository access 選 Only select repositories → ${cfg.repo}`),
-        h('li', {}, 'Permissions → Repository permissions → Contents 改成 Read and write'),
-        h('li', {}, '按 Generate token，複製 github_pat_ 開頭的文字貼到上面'),
-        h('li', {}, `若顯示需要核准：到組織 ${cfg.owner} → Settings → Personal access tokens → Pending requests 按核准`))));
+      token = tokenIn.value.trim(); if (!token) return toast('請貼上管理金鑰', 'err');
+      try { await loadLinks(); store.set('gh-token', token, remember); tokenIn.value = ''; showAdmin(); toast('已登入，可以建立短網址了'); }
+      catch (e) { token = ''; toast(e.message.replace('權杖', '管理金鑰'), 'err'); }
+    } }, '登入')),
+    h('div', { class: 'note', style: { marginTop: '14px' } },
+      h('b', {}, '第一次使用：取得管理金鑰（約 3 分鐘，一年做一次）'),
+      h('ol', { style: { paddingLeft: '1.3em', margin: '8px 0 0' } },
+        h('li', {}, '用電腦登入 GitHub，打開 ', h('a', { href: 'https://github.com/settings/personal-access-tokens/new', target: '_blank', rel: 'noopener' }, '建立金鑰頁面 ↗')),
+        h('li', {}, 'Token name 填「短網址」，Expiration 選 1 年（366 days）'),
+        h('li', {}, `Resource owner 選「${cfg.owner}」`),
+        h('li', {}, `Repository access 選 Only select repositories，再選「${cfg.repo}」`),
+        h('li', {}, 'Permissions → Repository permissions → 找到 Contents，改成 Read and write'),
+        h('li', {}, '按最下方綠色 Generate token，複製出現的 github_pat_ 開頭文字，貼到上面的「管理金鑰」'),
+        h('li', {}, `若畫面說需要核准：到 GitHub 的 ${cfg.owner} 組織 → Settings → Personal access tokens → Pending requests → 核准`))));
 
   // ── 管理介面 ──
   const adminBox = h('div');
