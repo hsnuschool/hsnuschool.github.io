@@ -42,7 +42,7 @@ export const TOOLS = [
   // 網路
   { id: 'qrcode', cat: 'net', icon: 'qr', title: 'QR Code 製作與批次生成', desc: '網址、Wi-Fi、名片、Logo、CSV／Excel 批次', keywords: 'qr 條碼 wifi 網址 批次', status: R, module: 'qrcode' },
   { id: 'qr-scan', cat: 'net', icon: 'scan', title: 'QR Code 辨識／掃描', desc: '上傳圖片或用相機掃描', status: P, phase: 2 },
-  { id: 'shorturl', cat: 'net', icon: 'link', title: '短網址', desc: '需後端，評估零預算方案中', status: P, phase: 3 },
+  { id: 'shorturl', cat: 'net', icon: 'link', title: '短網址', desc: '長網址變成 hsnuschool.github.io/代碼，附 QR Code', keywords: '縮網址 短連結 url 表單', status: R, module: 'shorturl', net: true },
   // 字幕
   { id: 'subtitle', cat: 'text', icon: 'cc', title: 'YouTube 逐字稿與字幕整理', desc: '匯入 SRT／VTT／TXT 或貼上逐字稿，清理、簡轉繁、匯出', keywords: 'youtube 字幕 逐字稿 srt vtt 簡繁', status: R, module: 'subtitle' },
   { id: 'ocr', cat: 'text', icon: 'scan', title: 'OCR 文字辨識', desc: '繁中、英文、日文圖片轉文字', status: P, phase: 3 },
