@@ -110,6 +110,7 @@ export function rangeInput(value, min, max, step, oninput, fmt = v => v) {
 }
 
 export function localBadge(net = false, text) {
+  if (text && !net) return h('span', { class: 'local-badge school' }, h('span', { html: '<svg class="i" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5"/></svg>', style: { display: 'inline-flex' } }), text);
   const ic = net ? '<svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   return h('span', { class: 'local-badge' + (net ? ' net' : '') }, h('span', { html: ic, style: { display: 'inline-flex' } }), text || (net ? '需連網載入程式，檔案仍在本機處理' : '檔案只在你的裝置上處理，不會上傳'));
 }

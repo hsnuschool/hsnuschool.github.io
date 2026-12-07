@@ -66,7 +66,7 @@ export function render(root, t) {
   let token = store.get('gh-token');
   let links = {}; let linksSha = null;
 
-  root.append(toolHeader(t, { net: true, badgeText: '限學校帳號 @gs.hs.ntnu.edu.tw', extra: '附中師生專用。把長網址變成好記的短網址，例如 hsnuschool.github.io/form，適合表單、活動報名、作品集連結，也能直接做成 QR Code。' }));
+  root.append(toolHeader(t, { badgeText: '附中師生專用・限學校帳號登入', extra: '把長網址變成好記的短網址，例如 hsnuschool.github.io/form，適合表單、活動報名、作品集連結，也能直接做成 QR Code。' }));
 
   const api = async (path, opts = {}) => {
     const r = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/${path}`, {

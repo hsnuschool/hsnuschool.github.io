@@ -32,7 +32,7 @@ function toolCard(t) {
   const card = h(ready ? 'a' : 'div', { class: 'card' + (ready ? '' : ' disabled'), href: ready ? '#tool-' + t.id : null, 'aria-disabled': ready ? null : 'true' },
     h('span', { class: 'ic' }, icon(t.icon)),
     h('span', {}, h('b', {}, t.title), h('small', {}, t.desc),
-      !ready ? h('span', { class: 'tag' }, `第 ${t.phase} 階段`) : t.net ? h('span', { class: 'tag net' }, '首次使用需連網') : null));
+      !ready ? h('span', { class: 'tag' }, `第 ${t.phase} 階段`) : t.tag ? h('span', { class: 'tag school' }, t.tag) : t.net ? h('span', { class: 'tag net' }, '首次使用需連網') : null));
   if (ready) {
     const on = favs.includes(t.id);
     card.append(h('button', {

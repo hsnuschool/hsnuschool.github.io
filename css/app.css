@@ -265,3 +265,6 @@ mark { background: #ffe58a; color: #111; border-radius: 2px; padding: 0 1px; }
 .chip.ghost { background: transparent; color: var(--muted); }
 .chip.ghost:hover { background: var(--surface); color: var(--text); }
 @media (max-width: 520px) { .result-btns .btn { flex: 1 1 100%; } .outname { max-width: 150px; } }
+
+.card .tag.school, .local-badge.school { background: var(--accent-soft); color: var(--accent-2); }
+:root[data-theme="dark"] .card .tag.school, :root[data-theme="dark"] .local-badge.school { color: var(--accent); }
