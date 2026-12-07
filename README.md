@@ -1,2 +1,146 @@
-# hsnuschool.github.io
-附中數位百寶箱：免費、無廣告、檔案不上傳的校園數位工具
+# 附中數位百寶箱 HSNU Digital Toolbox
+
+給高中師生使用的免費線上工具平台：圖片、PDF、PowerPoint、QR Code、字幕整理。
+**免費、無廣告、不用註冊，本機工具的檔案不會上傳。** 本網站為教師自發的非營利公益專案，非學校官方網站。
+
+---
+
+## 一、第一階段完成清單（皆可實際處理檔案）
+
+| 類別 | 工具 | 批次 | 本機處理 | 說明 |
+|---|---|---|---|---|
+| 圖片 | HEIC 轉 JPG／PNG | ✅ | ✅* | Safari 原生解碼；其他瀏覽器首次使用從 jsDelivr 下載解碼程式 |
+| 圖片 | 圖片格式轉換（JPG／PNG／WebP） | ✅ | ✅ | 透明區可指定底色 |
+| 圖片 | 圖片壓縮（品質／指定 KB） | ✅ | ✅ | 100KB～2MB 快捷鍵，壓不到會說明 |
+| 圖片 | 圖片尺寸調整 | ✅ | ✅ | 等比例範圍、固定尺寸（裁切／補色／拉伸）、百分比 |
+| 圖片 | 批次重新命名 | ✅ | ✅ | {name}{n}{date}、取代文字、排序 |
+| 浮水印 | 圖片浮水印 | ✅ | ✅ | 文字／Logo、字型、透明度、角度、拖曳、九宮格、滿版、等比例或固定尺寸 |
+| PDF | 合併 | ✅ | ✅ | 可調整順序，保留文字與連結 |
+| PDF | 分割／擷取／刪頁 | ✅ | ✅ | 每頁一檔、範圍、每 N 頁 |
+| PDF | 壓縮 | ✅ | ✅ | 智慧壓縮只壓圖片保留文字；指定大小；轉圖模式會警告 |
+| PDF | PDF 轉 JPG／PNG | ✅ | ✅ | 72–300 DPI、頁碼範圍 |
+| PDF | 圖片合併為 PDF | ✅ | ✅ | A4／A3／B5／Letter／原尺寸、方向、邊界 |
+| Office | PowerPoint 簡報壓縮 | ✅ | ✅ | 只壓內嵌圖片，仍為可編輯 PPTX |
+| 網路 | QR Code 製作與批次 | ✅ | ✅ | 網址／文字／Wi-Fi／名片／Email、顏色、Logo、標題、PNG／SVG、CSV／Excel 批次 ZIP |
+| 字幕 | YouTube 逐字稿與字幕整理 | ✅ | ✅* | SRT／VTT／TXT 匯入、去重複、合併句子、簡轉繁*、搜尋、編輯、TXT／SRT／VTT／Word／PDF 匯出 |
+| 隱私 | 移除照片 GPS／EXIF | ✅ | ✅ | JPG／PNG 無損清除 |
+
+\* 標記項目首次使用需下載程式（不會上傳檔案或文字）。
+
+所有批次工具共用：多選、拖曳、資料夾匯入、縮圖、個別移除、清除全部、整體與個別進度、取消、失敗重試、前後大小與節省比例、個別下載、ZIP 打包、自訂檔名規則、不覆蓋原檔、逐一處理避免當機。
+
+首頁：分類卡片、搜尋、收藏、最近使用（只存本機）、深淺色模式、手機大按鈕。
+
+## 二、尚未完成（首頁標示「規劃中」，不可點選）
+
+第二階段：證件照、抽籤分組、計時器、Excel／CSV 轉檔、圖片裁切旋轉、拼貼、作品排版、印刷尺寸與色彩換算、馬賽克、PDF 頁碼與浮水印、PDF 旋轉排序、QR Code 辨識。
+第三階段：AI 去背、OCR、影音轉檔與壓縮、GIF、本機 Whisper 逐字稿、短網址。
+
+## 三、測試結果（2026-12-07，Chrome 桌面版自動化測試）
+
+| 測試 | 結果 |
+|---|---|
+| 中文檔名、含空格檔名 | ✅ 正常 |
+| iPhone 照片（EXIF 方向＝6、含 GPS） | ✅ 轉檔自動轉正；EXIF 清除後只保留方向，畫質不變 |
+| 損毀檔案 | ✅ 顯示「無法讀取」，其他檔案繼續處理，可重試 |
+| 圖片壓到 500 KB | ✅ 6.1 MB→479 KB；透明 PNG 會說明無法達標 |
+| PDF 智慧壓縮 | ✅ 4.8 MB→232 KB、掃描檔 13.2 MB→266 KB，文字可搜尋、超連結保留 |
+| PDF 合併／分割／轉圖／圖轉 PDF | ✅ 頁數、文字、連結正確 |
+| PPTX 壓縮（含照片、PNG 截圖、透明 PNG、超連結、轉場） | ✅ 24.5 MB→6.3 MB；python-pptx 與 LibreOffice 均可開啟，超連結、轉場保留，圖片比例正確 |
+| QR Code 實際辨識 | ✅ 網址（含中文）、Logo、Wi-Fi（特殊符號）、SVG、CSV（Big5）與 XLSX 批次，皆以 OpenCV 解碼成功 |
+| 字幕整理 | ✅ YouTube 自動字幕滾動重複移除、[音樂] 移除、貼上 0:00 格式、Word 匯出 |
+| 外部連線檢查 | ✅ 以上測試過程中，網頁沒有向任何外部伺服器發出請求 |
+| 手機版面（390 px）與深色模式 | ✅ 截圖確認 |
+
+## 四、已知問題與限制
+
+1. **HEIC**：測試環境無法連網，Windows／Android 的 HEIC 後備解碼器（jsDelivr）尚未實機驗證。請在學校電腦與 Android 手機各試一張 iPhone 照片。若想完全自架，下載 `heic2any.min.js` 放到 `vendor/` 即會優先使用。
+2. **簡轉繁**：同上，使用 jsDelivr 上的 opencc-js 字典，需實機驗證；可下載 `opencc-js` 的 `full.js` 改名為 `vendor/opencc-full.js` 自架。
+3. **YouTube 字幕無法自動抓取**：靜態網站沒有伺服器，瀏覽器禁止跨網域讀取 YouTube 字幕；若要自動抓取需代理伺服器或繞過限制，違反本專案原則。改為引導使用官方「顯示轉錄稿」貼上，或 YouTube 工作室下載字幕檔。
+4. **PDF 智慧壓縮**：CMYK、索引色、特殊編碼的圖片會保留原樣；純文字 PDF 幾乎無法再縮小。
+5. **PPTX**：透明 PNG 只縮尺寸不轉 JPG；影片音訊不壓縮；EMF／WMF／SVG 向量圖不處理；舊版 .ppt 不支援。
+6. **iPhone Safari**：單張畫布上限約 1,600 萬像素，超大圖片或 300 DPI 的大頁面會自動降低解析度。
+7. **Word／PDF 匯出（字幕）**：PDF 透過瀏覽器「列印→另存 PDF」產生，以正確顯示中文。
+8. **尚未在實體 iPhone、iPad、Android、Windows Edge 上手動測試**，請上線前各試一次。
+
+## 五、免費方案限制說明
+
+* **GitHub Pages**：公開儲存庫免費；網站大小上限 1 GB、每月流量軟上限 100 GB；不需信用卡，不會自動收費。本站約 3 MB，2,000 人使用綽綽有餘（檔案在使用者裝置處理，不佔流量）。
+* **Cloudflare Pages（替代）**：免費方案每月 500 次部署、流量不限，不需信用卡。
+* **jsDelivr**：免費公共 CDN，只用於 HEIC 解碼器與簡繁字典，可依上方說明改為自架。
+* 本站沒有使用任何付費 API、資料庫、伺服器或 GPU。
+
+## 六、部署到 GitHub Pages（免費、不用信用卡）
+
+1. 註冊／登入 GitHub，建立新的 **Public** 儲存庫，例如 `hsnu-toolbox`。
+2. 把本資料夾全部檔案上傳（網頁上可直接拖曳上傳，`index.html` 要在最外層）。
+3. 儲存庫 → **Settings → Pages** → Source 選 **Deploy from a branch**，Branch 選 `main`、資料夾 `/ (root)` → Save。
+4. 約 1–2 分鐘後網址為 `https://你的帳號.github.io/hsnu-toolbox/`。
+5. 之後更新：上傳新版檔案覆蓋即可，GitHub 會自動重新發布。
+
+> 若讓 Claude 協助：在 claude.ai「設定 → Connectors」連接 GitHub，再告訴 Claude 儲存庫名稱即可代為推送。
+
+## 七、專案結構
+
+```
+index.html            入口頁（首頁只載入 app.js 與樣式，重型套件按需載入）
+css/app.css           全站樣式（淺色／深色）
+js/app.js             路由、首頁、搜尋、收藏、最近使用
+js/registry.js        工具清單與圖示 ← 新增工具從這裡開始
+js/core/              共用模組：batch（批次介面）、image、loader、qr-encoder、subtitle、table-import、docx-lite
+js/tools/             每個工具一個獨立模組，匯出 render(root, tool)
+vendor/               自架的開源套件（pdf-lib、pdf.js、JSZip）與授權
+```
+
+不需要建置步驟（沒有 npm build），直接修改檔案即可。
+
+## 八、新增工具的方法
+
+1. 在 `js/registry.js` 的 `TOOLS` 加一筆：
+   ```js
+   { id: 'my-tool', cat: 'img', icon: 'image', title: '工具名稱', desc: '一句說明', keywords: '搜尋關鍵字', status: 'ready', module: 'my-tool' }
+   ```
+   還沒做完的工具用 `status: 'planned', phase: 2`，首頁會顯示「規劃中」。
+2. 建立 `js/tools/my-tool.js`：
+   ```js
+   import { h, toolHeader } from '../core/ui.js';
+   import { createBatch } from '../core/batch.js';
+   export function render(root, t) {
+     root.append(toolHeader(t));
+     const batch = createBatch({
+       accept: 'image/*',
+       process: async (file, ctx) => {      // 每個檔案呼叫一次
+         ctx.progress(0.5);                  // 回報進度 0–1
+         const blob = file;                  // ← 在這裡處理
+         return [{ name: ctx.outName('jpg'), blob }];
+       },
+     });
+     root.append(h('div', { class: 'panel' }, batch.el));
+   }
+   ```
+   需要把多個檔案合成一個（如合併）時，改用 `combine: async (files, ctx) => [...]`。
+3. 重型套件放 `vendor/`，在 `js/core/loader.js` 加按需載入函式，不要在首頁直接載入。
+4. 原則：檔案不上傳、不加追蹤、不加強制浮水印、確認套件授權可公開散布。
+
+## 九、維護說明
+
+* 本機測試：在專案資料夾執行 `python3 -m http.server 8000`，開啟 `http://localhost:8000`（需經由 http，直接雙擊 index.html 無法載入模組）。
+* 更新套件：下載新版 `pdf-lib.min.js`、`jszip.min.js`、`pdfjs-dist/legacy/build/pdf.min.mjs` 與 `pdf.worker.min.mjs` 覆蓋 `vendor/` 內同名檔案，測試後再上傳。
+* 若發現錯誤，在瀏覽器按 F12 開啟「Console」查看紅字訊息，截圖回報即可。
+
+## 十、開源套件與授權
+
+| 套件 | 版本 | 授權 | 用途 | 位置 |
+|---|---|---|---|---|
+| pdf-lib | 1.17.1 | MIT | PDF 編輯與建立 | vendor/（自架） |
+| PDF.js（pdfjs-dist legacy） | 6.2.108 | Apache-2.0 | PDF 繪製成圖片 | vendor/pdfjs/（自架） |
+| JSZip | 3.10.1 | MIT 或 GPL-3.0（本站採 MIT） | ZIP、PPTX、XLSX | vendor/（自架） |
+| heic2any | 0.0.4 | MIT（內含 libheif，LGPL-3.0） | HEIC 解碼後備 | jsDelivr 按需載入 |
+| opencc-js | 1.0.5 | MIT（OpenCC 字典 Apache-2.0） | 簡轉繁 | jsDelivr 按需載入 |
+| QR Code 編碼器、EXIF 清除、XLSX 讀取、DOCX 產生、字幕解析 | — | 本專案自行撰寫 | — | js/core/ |
+
+以上授權皆允許公開部署與再散布。授權全文見 `vendor/` 內的 LICENSE 檔案。
+
+## 十一、隱私政策（摘要）
+
+不蒐集個人資料、不追蹤、不放廣告、不需登入。本機工具的檔案只在使用者瀏覽器內處理。收藏與最近使用只存在使用者裝置的 localStorage。完整內容見網站右上角「盾牌」圖示頁面。

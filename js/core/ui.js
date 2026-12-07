@@ -1,0 +1,123 @@
+// 共用 DOM 與介面小工具
+export function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'html') el.innerHTML = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (v === true) el.setAttribute(k, '');
+    else el.setAttribute(k, v);
+  }
+  for (const c of children.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+
+export function toast(msg, type = '') {
+  const box = document.getElementById('toasts');
+  const t = h('div', { class: 'toast ' + type, role: 'status' }, msg);
+  box.append(t);
+  setTimeout(() => t.remove(), type === 'err' ? 6000 : 3200);
+}
+
+export function formatBytes(n) {
+  if (n == null || isNaN(n)) return '—';
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+  if (n < 1024 ** 3) return (n / 1024 / 1024).toFixed(2) + ' MB';
+  return (n / 1024 ** 3).toFixed(2) + ' GB';
+}
+
+export function savedPercent(before, after) {
+  if (!before) return '';
+  const p = (1 - after / before) * 100;
+  return p >= 0 ? `節省 ${p.toFixed(1)}%` : `增加 ${(-p).toFixed(1)}%`;
+}
+
+// 一般網站用 <a download>；在 Claude 發布的頁面內改用平台提供的下載功能
+let dlNs;
+async function platformDownloads() {
+  if (!(window.claude && typeof window.claude.use === 'function')) return null;
+  if (dlNs === undefined) dlNs = await window.claude.use('downloads').catch(() => null);
+  return dlNs;
+}
+export async function downloadBlob(blob, name) {
+  const ns = await platformDownloads();
+  if (ns) {
+    try { await ns.save({ filename: name, data: blob }); }
+    catch (e) {
+      if (e && e.code === 'declined') return;
+      if (e && e.code === 'rejected_extension') toast('此環境不支援下載這種檔案格式', 'err');
+      else if (e && e.code === 'host_unavailable') toast('這個 App 無法儲存檔案，請改用瀏覽器開啟', 'err');
+      else toast('下載失敗：' + ((e && e.message) || e), 'err');
+    }
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = h('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+export function splitName(name) {
+  const i = name.lastIndexOf('.');
+  return i > 0 ? [name.slice(0, i), name.slice(i + 1)] : [name, ''];
+}
+
+export function sanitizeName(s) {
+  return String(s).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim() || 'file';
+}
+
+// 欄位產生器
+export function field(label, input, opts = {}) {
+  return h('label', { class: 'field' + (opts.wide ? ' wide' : '') }, h('span', {}, label), input, opts.hint ? h('small', { class: 'muted' }, opts.hint) : null);
+}
+export function select(options, value, onchange) {
+  const s = h('select', { onchange: e => onchange && onchange(e.target.value) });
+  for (const o of options) {
+    const [v, t] = Array.isArray(o) ? o : [o, o];
+    s.append(h('option', { value: v, selected: String(v) === String(value) }, t));
+  }
+  return s;
+}
+export function numberInput(value, attrs = {}, oninput) {
+  return h('input', { type: 'number', value, inputmode: 'decimal', ...attrs, oninput: e => oninput && oninput(parseFloat(e.target.value)) });
+}
+export function checkbox(label, checked, onchange) {
+  return h('label', { class: 'check' }, h('input', { type: 'checkbox', checked, onchange: e => onchange(e.target.checked) }), label);
+}
+export function segmented(options, value, onchange) {
+  const wrap = h('div', { class: 'seg', role: 'group' });
+  const render = v => {
+    wrap.innerHTML = '';
+    for (const [val, text] of options) {
+      wrap.append(h('button', { type: 'button', 'aria-pressed': String(val === v), onclick: () => { render(val); onchange(val); } }, text));
+    }
+  };
+  render(value);
+  return wrap;
+}
+export function rangeInput(value, min, max, step, oninput, fmt = v => v) {
+  const out = h('span', { class: 'muted' }, fmt(value));
+  const r = h('input', { type: 'range', min, max, step, value, oninput: e => { const v = parseFloat(e.target.value); out.textContent = fmt(v); oninput(v); } });
+  return h('div', {}, r, out);
+}
+
+export function localBadge(net = false, text) {
+  const ic = net ? '<svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  return h('span', { class: 'local-badge' + (net ? ' net' : '') }, h('span', { html: ic, style: { display: 'inline-flex' } }), text || (net ? '需連網載入程式，檔案仍在本機處理' : '檔案只在你的裝置上處理，不會上傳'));
+}
+
+export function nextFrame() { return new Promise(r => setTimeout(r, 0)); }
+
+export function toolHeader(t, { net = false, badgeText, extra } = {}) {
+  return h('div', { class: 'tool-head' },
+    h('div', {}, h('h1', {}, t.title), h('p', {}, extra || t.desc)),
+    localBadge(net, badgeText));
+}

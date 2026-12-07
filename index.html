@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>附中數位百寶箱 HSNU Digital Toolbox</title>
+<meta name="claude:search" content="免費、無廣告的校園數位工具平台，所有檔案在瀏覽器內處理不上傳。提供 HEIC 轉 JPG、圖片壓縮與尺寸調整、浮水印、PDF 合併分割壓縮、PowerPoint 簡報壓縮、QR Code 批次生成與 YouTube 字幕整理。分類卡片首頁，支援搜尋、收藏、深色模式與批次 ZIP 下載。">
+<meta name="description" content="免費、無廣告、檔案不上傳的校園數位工具平台：圖片轉檔壓縮、浮水印、PDF、PPTX 壓縮、QR Code、字幕整理。">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f2236'/%3E%3Cpath d='M16 26h32v24a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4z' fill='%23fff'/%3E%3Cpath d='M12 20a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4v6H12z' fill='%23ffd66b'/%3E%3Crect x='28' y='16' width='8' height='38' fill='%230f2236' opacity='.35'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+<script>
+  try { const t = localStorage.getItem('hsnu-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要內容</a>
+<header class="topbar">
+  <a class="brand" href="#home" aria-label="回首頁">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span class="brand-text"><b>附中數位百寶箱</b><small>HSNU Digital Toolbox</small></span>
+  </a>
+  <div class="topbar-actions">
+    <a class="icon-btn" href="#about" title="隱私與說明" aria-label="隱私與說明">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+    </a>
+    <button class="icon-btn" id="themeBtn" title="切換深淺色" aria-label="切換深淺色">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main" tabindex="-1"></main>
+<footer class="footer">
+  <p>附中數位百寶箱是教師自發的非營利公益專案，非學校官方網站。無廣告、不蒐集個人資料，本機工具的檔案不會上傳。</p>
+</footer>
+<div id="toasts" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
