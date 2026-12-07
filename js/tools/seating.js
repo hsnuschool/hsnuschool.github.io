@@ -120,32 +120,51 @@ export function render(root, t) {
   st._cols = st.cols;
 
   // ── 輸出 ──
+  // 輸出圖片：可選簡報 4:3、16:9 或 A4 橫向列印（皆為高解析度）
+  const SIZES = { '4:3': [2400, 1800], '16:9': [2560, 1440], a4: [3508, 2480], auto: null };
   async function toImage() {
-    const cw = 220, ch = 110, gap = 14, pad = 40, deskH = 70, titleH = st.title ? 80 : 0;
-    const W = pad * 2 + st.cols * cw + (st.cols - 1) * gap, H = pad * 2 + titleH + deskH + gap * 2 + st.rows * ch + (st.rows - 1) * gap;
+    const size = SIZES[st.imgSize || '4:3'];
+    let W, H, cw, ch, gap, pad, deskH, titleH;
+    if (size) {
+      [W, H] = size; pad = Math.round(W * 0.035);
+      titleH = st.title ? Math.round(H * 0.075) : 0; deskH = Math.round(H * 0.06);
+      gap = Math.round(Math.min(W, H) * 0.012);
+      const areaW = W - pad * 2, areaH = H - pad * 2 - titleH - deskH - gap * 3;
+      cw = (areaW - gap * (st.cols - 1)) / st.cols; ch = Math.min((areaH - gap * (st.rows - 1)) / st.rows, cw * 0.75);
+    } else {
+      cw = 220; ch = 110; gap = 14; pad = 40; deskH = 70; titleH = st.title ? 80 : 0;
+      W = pad * 2 + st.cols * cw + (st.cols - 1) * gap; H = pad * 2 + titleH + deskH + gap * 3 + st.rows * ch + (st.rows - 1) * gap;
+    }
+    const gridW = st.cols * cw + (st.cols - 1) * gap, gridH = st.rows * ch + (st.rows - 1) * gap;
+    const blockH = titleH + deskH + gap * 2 + gridH;
+    const top = Math.max(pad, (H - blockH) / 2), left = (W - gridW) / 2;
     const c = makeCanvas(W, H), g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (titleH) { g.fillStyle = '#0f2236'; g.font = `700 40px ${FONT}`; g.fillText(st.title, W / 2, pad + titleH / 2 - 10); }
+    if (titleH) { g.fillStyle = '#0f2236'; g.font = `700 ${Math.round(titleH * 0.6)}px ${FONT}`; g.fillText(st.title, W / 2, top + titleH / 2); }
     const teacher = st.view === 'teacher';
-    const gridTop = pad + titleH + (teacher ? deskH + gap * 2 : 0);
-    const deskY = teacher ? pad + titleH : gridTop + st.rows * ch + (st.rows - 1) * gap + gap * 2;
-    g.fillStyle = '#e9f3fc'; g.fillRect(W / 2 - 220, deskY, 440, deskH); g.fillStyle = '#155f9f'; g.font = `700 30px ${FONT}`; g.fillText('講　台', W / 2, deskY + deskH / 2);
+    const gridTop = top + titleH + (teacher ? deskH + gap * 2 : 0);
+    const deskY = teacher ? top + titleH : gridTop + gridH + gap * 2;
+    const deskW = Math.min(gridW * 0.45, W * 0.4);
+    g.fillStyle = '#e9f3fc'; g.fillRect(W / 2 - deskW / 2, deskY, deskW, deskH);
+    g.fillStyle = '#155f9f'; g.font = `700 ${Math.round(deskH * 0.45)}px ${FONT}`; g.fillText('講　台', W / 2, deskY + deskH / 2);
+    const base = Math.min(ch * 0.34, cw * 0.2);
     for (let r = 0; r < st.rows; r++) for (let col = 0; col < st.cols; col++) {
       const rr = teacher ? r : st.rows - 1 - r, cc = teacher ? st.cols - 1 - col : col, s = seats[rr * st.cols + cc];
-      const x = pad + col * (cw + gap), y = gridTop + r * (ch + gap);
+      const x = left + col * (cw + gap), y = gridTop + r * (ch + gap);
       g.fillStyle = s.off ? '#f2f4f6' : '#ffffff'; g.fillRect(x, y, cw, ch);
-      g.strokeStyle = s.off ? '#d5dbe1' : '#0f2236'; g.lineWidth = 2; g.setLineDash(s.off ? [8, 6] : []); g.strokeRect(x + 1, y + 1, cw - 2, ch - 2); g.setLineDash([]);
-      g.fillStyle = s.off ? '#9aa8b5' : '#0f2236';
+      g.strokeStyle = s.off ? '#c9d1d9' : '#0f2236'; g.lineWidth = Math.max(2, base * 0.07); g.setLineDash(s.off ? [base * 0.3, base * 0.2] : []);
+      g.strokeRect(x, y, cw, ch); g.setLineDash([]);
+      if (s.off) { g.fillStyle = '#9aa8b5'; g.font = `400 ${Math.round(base * 0.7)}px ${FONT}`; g.fillText('空位', x + cw / 2, y + ch / 2); continue; }
       const m = /^\d{1,3}\s*號$/.test(s.name || '') ? null : (s.name || '').match(/^(\d{1,3})[\s.、_-]+(.+)$/);
-      const txt = s.off ? '' : m ? m[2] : (s.name || '');
-      let fs = 32; g.font = `600 ${fs}px ${FONT}`;
-      while (g.measureText(txt).width > cw - 16 && fs > 14) { fs -= 2; g.font = `600 ${fs}px ${FONT}`; }
-      if (m && !s.off) { g.fillText(txt, x + cw / 2, y + ch / 2 + 14); g.font = `500 22px ${FONT}`; g.fillStyle = '#5a6b7d'; g.fillText(m[1], x + cw / 2, y + 28); }
+      const txt = m ? m[2] : (s.name || '');
+      let fs = base; g.font = `600 ${fs}px ${FONT}`; g.fillStyle = '#0f2236';
+      while (g.measureText(txt).width > cw * 0.9 && fs > 10) { fs -= 1; g.font = `600 ${fs}px ${FONT}`; }
+      if (m) { g.fillText(txt, x + cw / 2, y + ch * 0.62); g.font = `500 ${Math.round(base * 0.62)}px ${FONT}`; g.fillStyle = '#5a6b7d'; g.fillText(m[1], x + cw / 2, y + ch * 0.28); }
       else g.fillText(txt, x + cw / 2, y + ch / 2);
     }
     const blob = await canvasToBlob(c, 'image/png'); releaseCanvas(c);
-    await saveAsFile(blob, (st.title || '座位表') + '.png');
+    await saveAsFile(blob, `${st.title || '座位表'}_${{ '4:3': '4比3', '16:9': '16比9', a4: 'A4' }[st.imgSize || '4:3'] || '原尺寸'}.png`);
   }
   async function toExcel() {
     const teacher = st.view === 'teacher', rows = [];
@@ -199,6 +218,9 @@ export function render(root, t) {
         h('div', { class: 'no-print' }, modeSeg, modeTip),
         h('div', { style: { marginTop: '14px' } }, chart), status,
         h('div', { class: 'actions no-print' },
+          h('label', { class: 'row', style: { gap: '6px' } }, h('span', { class: 'muted', style: { fontSize: '.85rem' } }, '圖片尺寸'),
+            h('select', { style: { width: 'auto', minHeight: '44px' }, onchange: e => { st.imgSize = e.target.value; persist(); } },
+              [['4:3', '簡報 4:3（2400×1800）'], ['16:9', '簡報 16:9（2560×1440）'], ['a4', 'A4 橫向列印（300 DPI）'], ['auto', '依座位自動']].map(([v, l]) => h('option', { value: v, selected: (st.imgSize || '4:3') === v }, l)))),
           h('button', { class: 'btn', onclick: toImage }, '儲存圖片…'),
           h('button', { class: 'btn', onclick: toExcel }, '儲存 Excel…'),
           h('button', { class: 'btn', onclick: () => { try { window.print(); } catch { toast('此環境不支援列印，請改用「儲存圖片」', 'err'); } } }, '列印'))))));
