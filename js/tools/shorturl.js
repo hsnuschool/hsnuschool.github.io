@@ -268,6 +268,8 @@ export function render(root, t) {
     renderList();
   }
 
+  // 已設定學校帳號登入時，不顯示舊的「管理金鑰」登入方式，避免混淆
+  if (SCHOOL_APP_URL) { root.append(publicInfo); store.clear('gh-token'); return; }
   root.append(publicInfo, loginPanel, adminBox);
   if (token) loadLinks().then(showAdmin).catch(e => { token = ''; store.clear('gh-token'); toast(e.message, 'err'); });
 }
