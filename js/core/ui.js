@@ -121,3 +121,57 @@ export function toolHeader(t, { net = false, badgeText, extra } = {}) {
     h('div', {}, h('h1', {}, t.title), h('p', {}, extra || t.desc)),
     localBadge(net, badgeText));
 }
+
+// ── 另存新檔／存到資料夾／分享到相簿 ──
+const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
+export const canPickFile = !inFrame && 'showSaveFilePicker' in window;
+export const canPickFolder = !inFrame && 'showDirectoryPicker' in window;
+const MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', pdf: 'application/pdf', zip: 'application/zip', txt: 'text/plain', srt: 'text/plain', vtt: 'text/vtt', csv: 'text/csv',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+
+// 讓使用者自己選擇存放位置與檔名（Chrome／Edge 電腦版）；不支援時改用一般下載
+export async function saveAsFile(blob, name) {
+  if (!canPickFile) return downloadBlob(blob, name);
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  const type = MIME_BY_EXT[ext] || blob.type || 'application/octet-stream';
+  try {
+    const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: ext.toUpperCase() + ' 檔案', accept: { [type]: ['.' + ext] } }] });
+    const w = await handle.createWritable();
+    await w.write(blob); await w.close();
+    toast('已儲存：' + handle.name);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    downloadBlob(blob, name);
+  }
+}
+
+// 一次存到使用者選的資料夾（不必解壓縮 ZIP）
+export async function saveAllToFolder(outputs) {
+  let dir;
+  try { dir = await window.showDirectoryPicker({ mode: 'readwrite' }); }
+  catch (e) { if (e && e.name !== 'AbortError') toast('無法開啟資料夾：' + e.message, 'err'); return; }
+  let n = 0;
+  const used = new Set();
+  for (const out of outputs) {
+    let name = out.name, k = 1;
+    while (used.has(name)) { const [b, e] = splitName(out.name); name = `${b} (${++k})${e ? '.' + e : ''}`; }
+    used.add(name);
+    try { const fh = await dir.getFileHandle(name, { create: true }); const w = await fh.createWritable(); await w.write(out.blob); await w.close(); n++; }
+    catch (e) { console.error(e); }
+  }
+  toast(`已存入「${dir.name}」資料夾：${n} 個檔案`);
+}
+
+// 手機：叫出系統分享選單（可「儲存影像」到相簿、存到雲端或傳給別人）
+export function canShareFiles(outputs) {
+  try {
+    if (!navigator.canShare || !outputs.length || outputs.length > 20) return false;
+    const files = outputs.map(o => new File([o.blob], o.name, { type: MIME_BY_EXT[(o.name.split('.').pop() || '').toLowerCase()] || o.blob.type }));
+    return navigator.canShare({ files });
+  } catch { return false; }
+}
+export async function shareFiles(outputs) {
+  const files = outputs.map(o => new File([o.blob], o.name, { type: MIME_BY_EXT[(o.name.split('.').pop() || '').toLowerCase()] || o.blob.type }));
+  try { await navigator.share({ files }); }
+  catch (e) { if (e && e.name !== 'AbortError') toast('分享失敗，請改用下載', 'err'); }
+}

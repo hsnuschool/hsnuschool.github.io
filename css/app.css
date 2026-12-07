@@ -250,3 +250,17 @@ mark { background: #ffe58a; color: #111; border-radius: 2px; padding: 0 1px; }
   .topbar, .footer, .crumb, .no-print { display: none !important; }
   body { background: #fff; color: #000; }
 }
+
+/* 完成後的下載區 */
+.result { margin-top: 16px; padding: 18px; border-radius: var(--radius); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--accent-soft); outline: none; }
+.result-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; }
+.result-head b { font-size: 1.05rem; }
+.result-head span { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.result-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn.big { min-height: 50px; padding: 12px 22px; font-size: 1rem; }
+.result-tip { margin: 10px 0 0; font-size: .82rem; color: var(--muted); }
+.outfile { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.outname { font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.chip.ghost { background: transparent; color: var(--muted); }
+.chip.ghost:hover { background: var(--surface); color: var(--text); }
+@media (max-width: 520px) { .result-btns .btn { flex: 1 1 100%; } .outname { max-width: 150px; } }

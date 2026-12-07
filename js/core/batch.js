@@ -1,5 +1,5 @@
 // 統一的批次處理元件：多檔、拖曳、資料夾、進度、取消、重試、ZIP、命名規則
-import { h, toast, formatBytes, savedPercent, downloadBlob, splitName, sanitizeName, nextFrame } from './ui.js';
+import { h, toast, formatBytes, savedPercent, downloadBlob, splitName, sanitizeName, nextFrame, saveAsFile, saveAllToFolder, canPickFile, canPickFolder, canShareFiles, shareFiles } from './ui.js';
 import { getJSZip } from './loader.js';
 
 let uid = 0;
@@ -42,15 +42,16 @@ export function createBatch(opts) {
   const startBtn = h('button', { class: 'btn primary', onclick: () => start(false) }, o.startLabel);
   const cancelBtn = h('button', { class: 'btn danger hidden', onclick: cancel }, '取消處理');
   const retryBtn = h('button', { class: 'btn hidden', onclick: () => start(true) }, '重新處理失敗檔案');
-  const zipBtn = h('button', { class: 'btn hidden', onclick: downloadZip }, '全部打包 ZIP 下載');
+  const zipBtn = h('button', { class: 'btn primary big', onclick: downloadZip }, '下載全部（ZIP）');
   const clearBtn = h('button', { class: 'btn', onclick: clearAll }, '清除全部');
   const bar = h('i');
   const progressAll = h('div', { class: 'progress-all hidden' }, bar);
   const summary = h('div', { class: 'summary' });
   const combinedBox = h('div', { class: 'actions' });
+  const resultBox = h('div', { class: 'result hidden', role: 'region', 'aria-label': '處理結果', tabindex: '-1' });
 
   const el = h('div', {}, drop, fileInput, folderInput, list, namingBox,
-    h('div', { class: 'actions' }, startBtn, cancelBtn, retryBtn, zipBtn, clearBtn), progressAll, summary, combinedBox);
+    h('div', { class: 'actions' }, startBtn, cancelBtn, retryBtn, clearBtn), progressAll, summary, combinedBox, resultBox);
 
   function addFiles(files) {
     if (o.filter) files = files.filter(o.filter);
@@ -116,7 +117,32 @@ export function createBatch(opts) {
   }
 
   function downloadChip(out) {
-    return h('button', { class: 'chip', title: '下載 ' + out.name, onclick: () => downloadBlob(out.blob, out.name) }, '↓ ' + out.name);
+    const wrap = h('span', { class: 'outfile' },
+      h('span', { class: 'outname', title: out.name }, out.name),
+      h('button', { class: 'chip', title: '下載 ' + out.name, onclick: () => downloadBlob(out.blob, out.name) }, '下載'));
+    if (canPickFile) wrap.append(h('button', { class: 'chip ghost', title: '選擇位置另存 ' + out.name, onclick: () => saveAsFile(out.blob, out.name) }, '另存新檔…'));
+    return wrap;
+  }
+
+  // 完成後的醒目下載區
+  function showResult(outs) {
+    resultBox.innerHTML = '';
+    if (!outs.length) { resultBox.classList.add('hidden'); return; }
+    const total = outs.reduce((s, x) => s + x.blob.size, 0);
+    const one = outs.length === 1;
+    const btns = h('div', { class: 'result-btns' });
+    if (one) btns.append(h('button', { class: 'btn primary big', onclick: () => downloadBlob(outs[0].blob, outs[0].name) }, '下載檔案'));
+    else btns.append(zipBtn);
+    if (one && canPickFile) btns.append(h('button', { class: 'btn big', onclick: () => saveAsFile(outs[0].blob, outs[0].name) }, '另存新檔…'));
+    if (!one && canPickFolder) btns.append(h('button', { class: 'btn big', onclick: () => saveAllToFolder(outs) }, '全部存到資料夾…'));
+    if (canShareFiles(outs)) btns.append(h('button', { class: 'btn big', onclick: () => shareFiles(outs) }, outs.every(o => /\.(jpe?g|png|webp)$/i.test(o.name)) ? '存到相簿／分享' : '分享／存到其他 App'));
+    resultBox.append(
+      h('div', { class: 'result-head' }, h('b', {}, '處理完成'), h('span', {}, `${outs.length} 個檔案・共 ${formatBytes(total)}`)),
+      btns,
+      h('p', { class: 'result-tip' }, one ? '也可以在上方清單中個別下載。' : '「下載全部」會打包成一個 ZIP 檔；也可以在上方清單中逐一下載。',
+        canPickFile ? '' : ' 檔案會存到裝置的「下載」資料夾（iPhone：「檔案」App →「下載項目」）。'));
+    resultBox.classList.remove('hidden');
+    resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function move(it, d) {
@@ -142,7 +168,7 @@ export function createBatch(opts) {
     if (running) return toast('請先取消處理', 'err');
     for (const it of items) if (it.thumbUrl) URL.revokeObjectURL(it.thumbUrl);
     items.length = 0; combinedOutputs = [];
-    list.innerHTML = ''; combinedBox.innerHTML = '';
+    list.innerHTML = ''; combinedBox.innerHTML = ''; resultBox.innerHTML = ''; resultBox.classList.add('hidden');
     progressAll.classList.add('hidden');
     updateSummary();
     o.onChange && o.onChange([]);
@@ -165,7 +191,7 @@ export function createBatch(opts) {
     if (!items.length) return toast('請先加入檔案', 'err');
     if (o.validate) { const msg = o.validate(items.map(i => i.file)); if (msg) return toast(msg, 'err'); }
     running = true; cancelFlag = false;
-    startBtn.disabled = true; cancelBtn.classList.remove('hidden'); retryBtn.classList.add('hidden'); zipBtn.classList.add('hidden');
+    startBtn.disabled = true; cancelBtn.classList.remove('hidden'); retryBtn.classList.add('hidden'); resultBox.classList.add('hidden');
     progressAll.classList.remove('hidden'); bar.style.width = '0%';
     try {
       if (o.combine) await runCombined();
@@ -208,7 +234,8 @@ export function createBatch(opts) {
     const failed = items.filter(i => i.status === 'err' || i.status === 'cancel').length;
     if (failed) retryBtn.classList.remove('hidden');
     const outsCount = items.reduce((s, i) => s + i.outputs.length, 0);
-    if (outsCount > 1) zipBtn.classList.remove('hidden');
+    zipBtn.classList.remove('hidden');
+    showResult(items.flatMap(i => i.outputs));
     if (outsCount) toast(failed ? `完成，但有 ${failed} 個檔案未成功` : '全部處理完成');
   }
 
@@ -228,10 +255,8 @@ export function createBatch(opts) {
       items.forEach(it => { it.status = 'ok'; updateItem(it); });
       bar.style.width = '100%';
       const total = combinedOutputs.reduce((s, x) => s + x.blob.size, 0);
-      combinedBox.append(h('div', { class: 'note ok', style: { width: '100%' } }, `完成！產生 ${combinedOutputs.length} 個檔案，共 ${formatBytes(total)}`));
-      for (const out of combinedOutputs) combinedBox.append(downloadChip(out));
-      if (combinedOutputs.length > 1) zipBtn.classList.remove('hidden');
-      else if (combinedOutputs.length === 1) combinedBox.append(h('button', { class: 'btn primary', onclick: () => downloadBlob(combinedOutputs[0].blob, combinedOutputs[0].name) }, '下載結果'));
+      zipBtn.classList.remove('hidden');
+      showResult(combinedOutputs);
       toast('處理完成');
     } catch (e) {
       console.error(e);
@@ -260,7 +285,7 @@ export function createBatch(opts) {
       const blob = await zip.generateAsync({ type: 'blob' }, m => { zipBtn.textContent = `打包中 ${Math.round(m.percent)}%`; });
       downloadBlob(blob, o.zipName);
     } catch (e) { toast('打包失敗：' + e.message, 'err'); }
-    zipBtn.disabled = false; zipBtn.textContent = '全部打包 ZIP 下載';
+    zipBtn.disabled = false; zipBtn.textContent = '下載全部（ZIP）';
   }
 
   function updateSummary() {
