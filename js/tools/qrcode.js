@@ -327,5 +327,10 @@ export function render(root, t) {
     h('div', { class: 'actions' }, genBtn), batchStatus);
 
   root.append(single, batchPanel);
+  // 從短網址頁帶入網址：?qr=網址#tool-qrcode
+  try {
+    const pre = new URLSearchParams(location.search).get('qr');
+    if (pre && /^https?:\/\//i.test(pre)) { d.url = pre; const u = forms.url.querySelector('input'); if (u) u.value = pre; }
+  } catch { }
   update();
 }

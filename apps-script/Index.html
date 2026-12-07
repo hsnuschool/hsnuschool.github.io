@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --bg: #f6f8fa; --card: #fff; --ink: #0f2236; --muted: #5a6b7d; --line: #e1e7ee; --accent: #1f7fd1; --soft: #e9f3fc; --danger: #b4232a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header b { font-size: 1rem; } header small { color: var(--muted); }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; } h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  .lead { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  label { display: block; font-size: .85rem; color: var(--muted); font-weight: 600; margin: 12px 0 6px; }
+  input { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid #cfd9e3; border-radius: 8px; min-height: 44px; }
+  input:focus { outline: 3px solid var(--soft); border-color: var(--accent); }
+  .codebox { display: flex; align-items: center; gap: 6px; } .codebox span { color: var(--muted); white-space: nowrap; font-size: .9rem; }
+  button, .btn { font: inherit; font-weight: 600; padding: 10px 18px; min-height: 44px; border-radius: 8px; border: 1px solid #cfd9e3; background: var(--card); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+  .primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+  .msg { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: .92rem; display: none; }
+  .msg.err { display: block; background: #fdeceb; color: var(--danger); }
+  .done { display: none; background: var(--soft); border: 1px solid #b9d9f5; border-radius: 12px; padding: 16px; margin-top: 16px; }
+  .done .short { font-size: 1.2rem; font-weight: 700; word-break: break-all; margin: 4px 0 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: .8rem; }
+  td.url { word-break: break-all; color: var(--muted); font-size: .8rem; }
+  .small { padding: 4px 10px; min-height: 32px; font-size: .82rem; }
+  .danger { color: var(--danger); }
+  .tip { font-size: .82rem; color: var(--muted); }
+  .empty { color: var(--muted); text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+<header><b>附中數位百寶箱・短網址</b><small id="who">正在確認學校帳號…</small></header>
+<main>
+  <h1>建立短網址</h1>
+  <p class="lead">把長網址變成 <b id="hostEx">hsnuschool.github.io/代碼</b>，方便寫在黑板、海報或做成 QR Code。</p>
+  <div class="card">
+    <label for="url">原始網址（長網址）</label>
+    <input id="url" type="url" placeholder="https://docs.google.com/forms/…">
+    <label for="code">想要的短代碼（小寫英文、數字、-）</label>
+    <div class="codebox"><span id="host">hsnuschool.github.io/</span><input id="code" placeholder="例如 art2027" autocapitalize="off" spellcheck="false"></div>
+    <label for="note">說明（選填，只有你和管理老師看得到）</label>
+    <input id="note" placeholder="例如 美術班招生說明會報名表">
+    <div class="row"><button class="primary" id="go">建立短網址</button><span class="tip">建立後約 1 分鐘生效</span></div>
+    <div class="msg" id="msg"></div>
+    <div class="done" id="done">
+      <div>短網址已建立：</div>
+      <div class="short" id="short"></div>
+      <div class="row" style="margin-top:0">
+        <button id="copy">複製短網址</button>
+        <a class="btn" id="qr" target="_blank" rel="noopener">做成 QR Code ↗</a>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h2 id="listTitle">我建立的短網址</h2>
+    <div id="list"><p class="empty">載入中…</p></div>
+  </div>
+  <p class="tip">安全規則：限學校帳號使用、每人每天上限 <span id="lim">20</span> 個；不接受 IP 位址、其他短網址服務與含帳密的網址。所有建立紀錄會保存，供管理老師查核。</p>
+</main>
+<script>
+  var BASE = 'https://hsnuschool.github.io';
+  var $ = function (id) { return document.getElementById(id); };
+  function showErr(e) { var m = $('msg'); m.className = 'msg err'; m.textContent = (e && e.message) || String(e); }
+  function clearErr() { $('msg').className = 'msg'; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); }
+  function render(d) {
+    BASE = d.base; $('host').textContent = BASE.replace(/^https?:\/\//, '') + '/'; $('hostEx').textContent = BASE.replace(/^https?:\/\//, '') + '/代碼';
+    $('who').textContent = d.email + (d.admin ? '（管理老師）' : ''); $('lim').textContent = d.limit;
+    $('listTitle').textContent = d.admin ? '全部短網址（' + d.links.length + '）' : '我建立的短網址（' + d.links.length + '）';
+    if (!d.links.length) { $('list').innerHTML = '<p class="empty">還沒有建立任何短網址</p>'; return; }
+    var h = '<table><tr><th>短網址</th><th>原始網址</th><th>日期</th><th></th></tr>';
+    d.links.forEach(function (l) {
+      h += '<tr><td><b>/' + esc(l.code) + '</b>' + (l.note ? '<div class="tip">' + esc(l.note) + '</div>' : '') + (d.admin ? '<div class="tip">' + esc(l.owner) + '</div>' : '') + '</td>' +
+        '<td class="url">' + esc(l.url) + '</td><td>' + esc(l.created) + '</td>' +
+        '<td><button class="small" data-copy="' + esc(l.code) + '">複製</button> <button class="small danger" data-del="' + esc(l.code) + '">刪除</button></td></tr>';
+    });
+    $('list').innerHTML = h + '</table>';
+  }
+  function load() { google.script.run.withSuccessHandler(render).withFailureHandler(function (e) { $('who').textContent = '未登入'; showErr(e); $('list').innerHTML = ''; }).init(); }
+  $('go').onclick = function () {
+    clearErr(); $('done').style.display = 'none';
+    var btn = $('go'); btn.disabled = true; btn.textContent = '建立中…';
+    google.script.run.withSuccessHandler(function (r) {
+      btn.disabled = false; btn.textContent = '建立短網址';
+      $('short').textContent = r.short; $('done').style.display = 'block';
+      $('qr').href = BASE + '/?qr=' + encodeURIComponent(r.short) + '#tool-qrcode';
+      $('url').value = ''; $('code').value = ''; $('note').value = ''; load();
+    }).withFailureHandler(function (e) { btn.disabled = false; btn.textContent = '建立短網址'; showErr(e); })
+      .createLink($('code').value, $('url').value, $('note').value);
+  };
+  $('copy').onclick = function () { copy($('short').textContent, this); };
+  function copy(t, b) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = '已複製'; }, function () { prompt('請複製：', t); }); }
+  $('list').onclick = function (e) {
+    var c = e.target.getAttribute('data-copy'), d = e.target.getAttribute('data-del');
+    if (c) copy(BASE + '/' + c, e.target);
+    if (d) {
+      if (e.target.textContent !== '確定？') { e.target.textContent = '確定？'; setTimeout(function () { e.target.textContent = '刪除'; }, 4000); return; }
+      e.target.disabled = true;
+      google.script.run.withSuccessHandler(load).withFailureHandler(function (er) { e.target.disabled = false; showErr(er); }).deleteLink(d);
+    }
+  };
+  load();
+</script>
+</body>
+</html>

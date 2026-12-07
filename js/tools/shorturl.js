@@ -6,7 +6,10 @@ import { drawQR, buildSVG } from './qrcode.js';
 import { canvasToBlob } from '../core/image.js';
 import { readTableFile } from '../core/table-import.js';
 
-const RESERVED = new Set(['css', 'js', 'vendor', 'tests', 'index', 'index.html', 'readme', 'readme.md', '404', '404.html', 'links', 'links.json', 'admin', 'api', 'assets', 'about', 'favicon.ico', 'robots.txt', 'build-version.py', 'license', 't']);
+// 學校帳號登入的短網址後台（Google Apps Script 網頁應用程式網址）。設定完成後貼在這裡。
+export const SCHOOL_APP_URL = '';
+
+const RESERVED = new Set(['apps-script', 'css', 'js', 'vendor', 'tests', 'index', 'index.html', 'readme', 'readme.md', '404', '404.html', 'links', 'links.json', 'admin', 'api', 'assets', 'about', 'favicon.ico', 'robots.txt', 'build-version.py', 'license', 't']);
 const SHORTENERS = /(^|\.)(bit\.ly|tinyurl\.com|reurl\.cc|ppt\.cc|goo\.gl|t\.co|is\.gd|cutt\.ly|lihi\d?\.(cc|com)|rebrand\.ly|ow\.ly|shorturl\.at|s\.id)$/i;
 
 const store = {
@@ -118,13 +121,17 @@ export function render(root, t) {
     h('table', { class: 'simple', style: { margin: '6px 0 12px' } },
       h('tr', {}, h('th', { style: { width: '5em' } }, '原本'), h('td', { style: { wordBreak: 'break-all', color: 'var(--muted)' } }, 'https://docs.google.com/forms/d/e/1FAIpQLSf8x9K2mZ.../viewform?usp=sf_link')),
       h('tr', {}, h('th', {}, '變成'), h('td', {}, h('b', {}, host + '/form')))),
-    h('div', { class: 'note' }, h('b', {}, '一般師生：'), '短網址由網站管理老師統一建立，以防被拿去做詐騙連結。需要的話，請把「原本的長網址」和「想要的短代碼（英文或數字）」交給管理老師。'));
+    SCHOOL_APP_URL
+      ? h('div', {},
+          h('a', { class: 'btn primary big', href: SCHOOL_APP_URL, target: '_blank', rel: 'noopener' }, '用學校帳號登入，建立短網址 ↗'),
+          h('p', { class: 'muted', style: { fontSize: '.85rem', margin: '8px 0 0' } }, '限 @gs.hs.ntnu.edu.tw 學校帳號。會開啟 Google 的登入畫面，建立紀錄會保存供管理老師查核。'))
+      : h('div', { class: 'note' }, h('b', {}, '學校帳號登入功能設定中。'), '目前請把「原本的長網址」和「想要的短代碼（英文或數字）」交給管理老師建立。'));
 
   // ── 管理者登入（收合，只有管理老師需要） ──
   const tokenIn = h('input', { type: 'password', placeholder: '貼上 github_pat_ 開頭的金鑰', autocomplete: 'off' });
   let remember = false;
   const loginPanel = h('details', { class: 'panel' },
-    h('summary', { style: { cursor: 'pointer', fontWeight: 700 } }, '管理老師登入'),
+    h('summary', { style: { cursor: 'pointer', fontWeight: 700 } }, SCHOOL_APP_URL ? '進階：用管理金鑰登入（一般請用上方學校帳號）' : '管理老師登入'),
     h('p', { class: 'muted', style: { marginTop: '12px' } }, '建立短網址需要一把「管理金鑰」，用來證明你是這個網站的管理者。金鑰只存在你這台裝置，不會寫在網站上，別人無法使用。'),
     h('div', { class: 'fields' }, field('管理金鑰', tokenIn, { wide: true })),
     checkbox('在這台電腦記住（學校公用電腦請勿勾選）', false, v => { remember = v; }),
