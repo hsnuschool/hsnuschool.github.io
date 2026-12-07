@@ -91,6 +91,7 @@ export function createCropper({ aspect = null, guide = null, onChange } = {}) {
     setImage(i) { img = i; fitCanvas(); rect = defaultRect(); redraw(); },
     setAspect(a) { ratio = a; if (img) { rect = defaultRect(); redraw(); } },
     setGuide(fn) { guide = fn; redraw(); },
+    setRect(r) { if (img && r) { rect = { ...r }; redraw(); } },
     redraw,
   };
 }
@@ -107,4 +108,34 @@ export function transformImage(img, rot = 0, flipH = false, flipV = false) {
   g.rotate(r * Math.PI / 180 * ((flipH ? -1 : 1) * (flipV ? -1 : 1)));
   g.drawImage(img.source || img, -img.width / 2, -img.height / 2);
   return { source: c, width: c.width, height: c.height, close: () => { c.width = 0; } };
+}
+
+// 任意角度旋轉：畫布會放大以容納整張圖，空白處填入 bg（null = 透明）
+export function rotateAny(img, deg, bg = '#ffffff') {
+  const a = deg * Math.PI / 180, cos = Math.abs(Math.cos(a)), sin = Math.abs(Math.sin(a));
+  const W = Math.ceil(img.width * cos + img.height * sin), H = Math.ceil(img.width * sin + img.height * cos);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  if (bg) { g.fillStyle = bg; g.fillRect(0, 0, W, H); }
+  g.imageSmoothingQuality = 'high';
+  g.translate(W / 2, H / 2); g.rotate(a);
+  g.drawImage(img.source || img, -img.width / 2, -img.height / 2);
+  return { source: c, width: W, height: H, close: () => { c.width = 0; } };
+}
+
+// 旋轉後「不含空白角落」的最大矩形（置中），回傳在旋轉後畫布中的位置
+export function maxInnerRect(w, h, deg, W, H) {
+  const a = Math.abs(deg * Math.PI / 180) % Math.PI;
+  const ang = a > Math.PI / 2 ? Math.PI - a : a;
+  const sin = Math.sin(ang), cos = Math.cos(ang);
+  const long = Math.max(w, h), short = Math.min(w, h);
+  let wr, hr;
+  if (short <= 2 * sin * cos * long || Math.abs(sin - cos) < 1e-10) {
+    const x = 0.5 * short;
+    [wr, hr] = w >= h ? [x / sin, x / cos] : [x / cos, x / sin];
+  } else {
+    const cos2 = cos * cos - sin * sin;
+    wr = (w * cos - h * sin) / cos2; hr = (h * cos - w * sin) / cos2;
+  }
+  return { x: (W - wr) / 2, y: (H - hr) / 2, w: wr, h: hr };
 }

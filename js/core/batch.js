@@ -304,7 +304,15 @@ export function createBatch(opts) {
     if (failed) summary.append(h('span', { style: { color: 'var(--danger)' } }, '失敗 ', h('b', {}, failed)));
   }
 
-  return { el, getFiles: () => items.map(i => i.file), addFiles, clear: clearAll };
+  // 依外部指定的檔案順序重新排列（例如在預覽圖上拖曳換位置）
+  function setOrder(files) {
+    const next = files.map(f => items.find(it => it.file === f)).filter(Boolean);
+    if (next.length !== items.length) return;
+    items.splice(0, items.length, ...next);
+    list.innerHTML = ''; items.forEach(x => list.append(x.el));
+    o.onChange && o.onChange(items.map(i => i.file));
+  }
+  return { el, getFiles: () => items.map(i => i.file), addFiles, clear: clearAll, setOrder };
 }
 
 export function friendlyError(e) {
