@@ -14,7 +14,7 @@ export function render(root, t) {
     h('p', { class: 'muted', style: { fontSize: '.85rem', marginTop: '10px' } }, '檔案順序可用 ↑ ↓ 調整，{n} 會依照清單順序編號。')));
 
   const batch = createBatch({
-    accept: '*/*', hint: '任何檔案都可以，順序會決定流水號', defaultPattern: '{name}', zipName: '重新命名.zip', sortable: true, showThumbs: true, showSaving: false,
+    accept: '*/*', hint: '任何檔案都可以，順序會決定流水號', defaultPattern: '{name}{n}', zipName: '重新命名.zip', sortable: true, showThumbs: true, showSaving: false,
     startLabel: '套用命名',
     process: async (file, ctx) => {
       const [base, ext] = splitName(file.name);

@@ -32,7 +32,7 @@ export function render(root, t) {
     h('p', { class: 'muted', style: { marginTop: '10px', fontSize: '.85rem' } }, '若壓縮後反而變大，會保留原始檔案大小的版本。壓縮後的圖片不含 GPS 等 EXIF 資訊。')));
 
   const batch = createBatch({
-    accept: IMAGE_ACCEPT, hint: '支援 JPG、PNG、WebP、HEIC', defaultPattern: '{name}_壓縮', zipName: '圖片壓縮.zip',
+    accept: IMAGE_ACCEPT, hint: '支援 JPG、PNG、WebP、HEIC', defaultPattern: '{name}{n}', zipName: '圖片壓縮.zip',
     filter: f => /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name),
     process: async (file, ctx) => {
       const img = await decodeImage(file);

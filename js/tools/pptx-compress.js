@@ -130,7 +130,7 @@ export function render(root, t) {
 
   const batch = createBatch({
     accept: '.pptx,.ppsx,.potx,application/vnd.openxmlformats-officedocument.presentationml.presentation', hint: '可一次選多份簡報',
-    defaultPattern: '{name}_壓縮', zipName: '簡報壓縮.zip', warnBytes: 600 * 1024 * 1024,
+    defaultPattern: '{name}{n}', zipName: '簡報壓縮.zip', warnBytes: 600 * 1024 * 1024,
     filter: f => /\.(pptx|ppsx|potx)$/i.test(f.name),
     process: async (file, ctx) => {
       const ext = file.name.split('.').pop().toLowerCase();

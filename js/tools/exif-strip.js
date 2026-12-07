@@ -80,7 +80,7 @@ export function render(root, t) {
   root.append(toolHeader(t, { extra: '手機照片常含拍攝地點 GPS、拍攝時間與手機型號。分享到網路前先清除，保護自己與學生的隱私。' }));
   root.append(h('div', { class: 'note' }, 'JPG、PNG 採「無損清除」：只拿掉附加資訊，畫質完全不變。若照片需要依 EXIF 轉正方向，或是 WebP、HEIC，則會以高畫質重新輸出。'));
   const batch = createBatch({
-    accept: IMAGE_ACCEPT, hint: '支援 JPG、PNG、WebP、HEIC，可一次選多張', defaultPattern: '{name}', zipName: '已清除定位資訊.zip',
+    accept: IMAGE_ACCEPT, hint: '支援 JPG、PNG、WebP、HEIC，可一次選多張', defaultPattern: '{name}{n}', zipName: '已清除定位資訊.zip',
     filter: f => /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name),
     process: async (file, ctx) => {
       const bytes = new Uint8Array(await file.arrayBuffer());

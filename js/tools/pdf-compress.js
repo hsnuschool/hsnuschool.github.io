@@ -164,7 +164,7 @@ export function render(root, t) {
   sync();
 
   const batch = createBatch({
-    accept: 'application/pdf,.pdf', hint: '可一次選多份 PDF', defaultPattern: '{name}_壓縮', zipName: 'PDF壓縮.zip',
+    accept: 'application/pdf,.pdf', hint: '可一次選多份 PDF', defaultPattern: '{name}{n}', zipName: 'PDF壓縮.zip',
     filter: f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name),
     process: async (file, ctx) => {
       const PDFLib = await getPDFLib();

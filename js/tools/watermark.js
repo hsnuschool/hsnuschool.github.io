@@ -176,7 +176,7 @@ export function render(root, t) {
   root.append(h('div', { class: 'layout-2' }, settings, h('div', { class: 'panel', style: { position: 'sticky', top: '76px' } }, h('h3', {}, '即時預覽'), previewBox, h('p', { class: 'muted', style: { fontSize: '.85rem', marginTop: '8px' } }, '預覽第一張圖片。批次輸出時，「依圖片等比例」會讓不同尺寸的照片看起來一樣大小。'))));
 
   const batch = createBatch({
-    accept: IMAGE_ACCEPT, hint: '支援 JPG、PNG、WebP、HEIC', defaultPattern: '{name}_wm', zipName: '浮水印.zip', showSaving: false,
+    accept: IMAGE_ACCEPT, hint: '支援 JPG、PNG、WebP、HEIC', defaultPattern: '{name}{n}', zipName: '浮水印.zip', showSaving: false,
     filter: f => /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name),
     onChange: files => setPreviewFile(files[0] || null),
     validate: () => (s.kind === 'image' && !logo ? '請先選擇 Logo 圖片' : s.kind === 'text' && !s.text.trim() ? '請輸入浮水印文字' : ''),

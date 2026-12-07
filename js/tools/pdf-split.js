@@ -43,7 +43,7 @@ export function render(root, t) {
   show(s.mode);
 
   const batch = createBatch({
-    accept: 'application/pdf,.pdf', hint: '可一次處理多份 PDF，套用相同設定', defaultPattern: '{name}', zipName: 'PDF分割.zip', showSaving: false,
+    accept: 'application/pdf,.pdf', hint: '可一次處理多份 PDF，套用相同設定', defaultPattern: '{name}{n}', zipName: 'PDF分割.zip', showSaving: false,
     filter: f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name),
     process: async (file, ctx) => {
       const PDFLib = await getPDFLib();

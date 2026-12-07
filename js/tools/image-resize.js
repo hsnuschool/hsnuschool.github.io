@@ -30,7 +30,7 @@ export function render(root, t) {
   sync();
 
   const batch = createBatch({
-    accept: IMAGE_ACCEPT, hint: '支援 JPG、PNG、WebP、HEIC', defaultPattern: '{name}_resize', zipName: '圖片尺寸調整.zip', showSaving: false,
+    accept: IMAGE_ACCEPT, hint: '支援 JPG、PNG、WebP、HEIC', defaultPattern: '{name}{n}', zipName: '圖片尺寸調整.zip', showSaving: false,
     filter: f => /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name),
     process: async (file, ctx) => {
       const img = await decodeImage(file);

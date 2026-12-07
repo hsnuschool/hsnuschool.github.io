@@ -7,7 +7,7 @@ let uid = 0;
 export function createBatch(opts) {
   const o = Object.assign({
     accept: '*/*', multiple: true, folder: true, hint: '', startLabel: '開始處理',
-    naming: true, defaultPattern: '{name}', zipName: 'hsnu-toolbox.zip', sortable: false,
+    naming: true, defaultPattern: '{name}{n}', zipName: 'hsnu-toolbox.zip', sortable: false,
     filter: null, maxFiles: 500, warnBytes: 300 * 1024 * 1024, showThumbs: true,
   }, opts);
   const items = [];

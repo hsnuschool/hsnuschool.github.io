@@ -43,7 +43,7 @@ export function render(root, t) {
     h('p', { class: 'muted', style: { fontSize: '.85rem', marginTop: '10px' } }, '頁數多或解析度高時會比較久，會一頁一頁處理以免手機當機。')));
 
   const batch = createBatch({
-    accept: 'application/pdf,.pdf', hint: '可一次選多份 PDF', defaultPattern: '{name}', zipName: 'PDF轉圖片.zip', showSaving: false,
+    accept: 'application/pdf,.pdf', hint: '可一次選多份 PDF', defaultPattern: '{name}{n}', zipName: 'PDF轉圖片.zip', showSaving: false,
     filter: f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name),
     process: async (file, ctx) => {
       const doc = await openPdfjs(file);
