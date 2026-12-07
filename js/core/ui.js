@@ -124,25 +124,31 @@ export function toolHeader(t, { net = false, badgeText, extra } = {}) {
 
 // ── 另存新檔／存到資料夾／分享到相簿 ──
 const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
-export const canPickFile = !inFrame && 'showSaveFilePicker' in window;
-export const canPickFolder = !inFrame && 'showDirectoryPicker' in window;
+export const canPickFile = !inFrame && typeof window.showSaveFilePicker === 'function';
+export const canPickFolder = !inFrame && typeof window.showDirectoryPicker === 'function';
 const MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', pdf: 'application/pdf', zip: 'application/zip', txt: 'text/plain', srt: 'text/plain', vtt: 'text/vtt', csv: 'text/csv',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
 
 // 讓使用者自己選擇存放位置與檔名（Chrome／Edge 電腦版）；不支援時改用一般下載
-export async function saveAsFile(blob, name) {
-  if (!canPickFile) return downloadBlob(blob, name);
+// data 可以是 Blob，或回傳 Blob 的函式（先讓使用者選位置，再產生檔案，避免等太久瀏覽器拒絕開視窗）
+export async function saveAsFile(data, name) {
+  const get = async () => (typeof data === 'function' ? await data() : data);
+  if (!canPickFile) return downloadBlob(await get(), name);
   const ext = (name.split('.').pop() || '').toLowerCase();
-  const type = MIME_BY_EXT[ext] || blob.type || 'application/octet-stream';
+  let handle;
   try {
-    const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: ext.toUpperCase() + ' 檔案', accept: { [type]: ['.' + ext] } }] });
+    const type = MIME_BY_EXT[ext] || 'application/octet-stream';
+    handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: ext.toUpperCase() + ' 檔案', accept: { [type]: ['.' + ext] } }] });
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    return downloadBlob(await get(), name);
+  }
+  try {
+    const blob = await get();
     const w = await handle.createWritable();
     await w.write(blob); await w.close();
     toast('已儲存：' + handle.name);
-  } catch (e) {
-    if (e && e.name === 'AbortError') return;
-    downloadBlob(blob, name);
-  }
+  } catch (e) { toast('儲存失敗：' + ((e && e.message) || e), 'err'); }
 }
 
 // 一次存到使用者選的資料夾（不必解壓縮 ZIP）

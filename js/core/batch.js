@@ -42,7 +42,9 @@ export function createBatch(opts) {
   const startBtn = h('button', { class: 'btn primary', onclick: () => start(false) }, o.startLabel);
   const cancelBtn = h('button', { class: 'btn danger hidden', onclick: cancel }, '取消處理');
   const retryBtn = h('button', { class: 'btn hidden', onclick: () => start(true) }, '重新處理失敗檔案');
-  const zipBtn = h('button', { class: 'btn primary big', onclick: downloadZip }, '下載全部（ZIP）');
+  const ZIP_LABEL = canPickFile ? '儲存全部（ZIP）…' : '下載全部（ZIP）';
+  const SAVE_LABEL = canPickFile ? '儲存…' : '下載';
+  const zipBtn = h('button', { class: 'btn primary big', onclick: downloadZip }, ZIP_LABEL);
   const clearBtn = h('button', { class: 'btn', onclick: clearAll }, '清除全部');
   const bar = h('i');
   const progressAll = h('div', { class: 'progress-all hidden' }, bar);
@@ -117,11 +119,9 @@ export function createBatch(opts) {
   }
 
   function downloadChip(out) {
-    const wrap = h('span', { class: 'outfile' },
+    return h('span', { class: 'outfile' },
       h('span', { class: 'outname', title: out.name }, out.name),
-      h('button', { class: 'chip', title: '下載 ' + out.name, onclick: () => downloadBlob(out.blob, out.name) }, '下載'));
-    if (canPickFile) wrap.append(h('button', { class: 'chip ghost', title: '選擇位置另存 ' + out.name, onclick: () => saveAsFile(out.blob, out.name) }, '另存新檔…'));
-    return wrap;
+      h('button', { class: 'chip', title: '儲存 ' + out.name, onclick: () => saveAsFile(out.blob, out.name) }, SAVE_LABEL));
   }
 
   // 完成後的醒目下載區
@@ -131,16 +131,15 @@ export function createBatch(opts) {
     const total = outs.reduce((s, x) => s + x.blob.size, 0);
     const one = outs.length === 1;
     const btns = h('div', { class: 'result-btns' });
-    if (one) btns.append(h('button', { class: 'btn primary big', onclick: () => downloadBlob(outs[0].blob, outs[0].name) }, '下載檔案'));
+    if (one) btns.append(h('button', { class: 'btn primary big', onclick: () => saveAsFile(outs[0].blob, outs[0].name) }, canPickFile ? '儲存檔案…' : '下載檔案'));
     else btns.append(zipBtn);
-    if (one && canPickFile) btns.append(h('button', { class: 'btn big', onclick: () => saveAsFile(outs[0].blob, outs[0].name) }, '另存新檔…'));
     if (!one && canPickFolder) btns.append(h('button', { class: 'btn big', onclick: () => saveAllToFolder(outs) }, '全部存到資料夾…'));
     if (canShareFiles(outs)) btns.append(h('button', { class: 'btn big', onclick: () => shareFiles(outs) }, outs.every(o => /\.(jpe?g|png|webp)$/i.test(o.name)) ? '存到相簿／分享' : '分享／存到其他 App'));
     resultBox.append(
       h('div', { class: 'result-head' }, h('b', {}, '處理完成'), h('span', {}, `${outs.length} 個檔案・共 ${formatBytes(total)}`)),
       btns,
-      h('p', { class: 'result-tip' }, one ? '也可以在上方清單中個別下載。' : '「下載全部」會打包成一個 ZIP 檔；也可以在上方清單中逐一下載。',
-        canPickFile ? '' : ' 檔案會存到裝置的「下載」資料夾（iPhone：「檔案」App →「下載項目」）。'));
+      h('p', { class: 'result-tip' }, canPickFile ? '按下後會跳出視窗，可以自己選擇要存在哪個資料夾、取什麼檔名。' + (one ? '' : '多個檔案會打包成一個 ZIP；選「全部存到資料夾」則不用解壓縮。')
+        : (one ? '' : '多個檔案會打包成一個 ZIP。') + '這個瀏覽器不支援選擇位置，檔案會存到「下載」資料夾（iPhone：「檔案」App →「下載項目」）。建議電腦使用 Chrome 或 Edge。'));
     resultBox.classList.remove('hidden');
     resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -270,22 +269,23 @@ export function createBatch(opts) {
   async function downloadZip() {
     const outs = o.combine ? combinedOutputs : items.flatMap(i => i.outputs);
     if (!outs.length) return;
-    zipBtn.disabled = true; zipBtn.textContent = '打包中…';
-    try {
-      const JSZip = await getJSZip();
-      const zip = new JSZip();
-      const used = new Set();
-      for (const out of outs) {
-        let name = out.name, k = 1;
-        while (used.has(name.toLowerCase())) { const [b, e] = splitName(out.name); name = `${b} (${++k})${e ? '.' + e : ''}`; }
-        used.add(name.toLowerCase());
-        // 圖片與 PDF 已壓縮過，使用 STORE 節省時間
-        zip.file(name, out.blob, { compression: /\.(jpe?g|png|webp|gif|pdf|zip|pptx|docx|xlsx|mp4)$/i.test(name) ? 'STORE' : 'DEFLATE' });
-      }
-      const blob = await zip.generateAsync({ type: 'blob' }, m => { zipBtn.textContent = `打包中 ${Math.round(m.percent)}%`; });
-      downloadBlob(blob, o.zipName);
-    } catch (e) { toast('打包失敗：' + e.message, 'err'); }
-    zipBtn.disabled = false; zipBtn.textContent = '下載全部（ZIP）';
+    const build = async () => {
+      zipBtn.disabled = true; zipBtn.textContent = '打包中…';
+      try {
+        const JSZip = await getJSZip();
+        const zip = new JSZip();
+        const used = new Set();
+        for (const out of outs) {
+          let name = out.name, k = 1;
+          while (used.has(name.toLowerCase())) { const [b, e] = splitName(out.name); name = `${b} (${++k})${e ? '.' + e : ''}`; }
+          used.add(name.toLowerCase());
+          zip.file(name, out.blob, { compression: /\.(jpe?g|png|webp|gif|pdf|zip|pptx|docx|xlsx|mp4)$/i.test(name) ? 'STORE' : 'DEFLATE' });
+        }
+        return await zip.generateAsync({ type: 'blob' }, m => { zipBtn.textContent = `打包中 ${Math.round(m.percent)}%`; });
+      } finally { zipBtn.disabled = false; zipBtn.textContent = ZIP_LABEL; }
+    };
+    try { await saveAsFile(build, o.zipName); }
+    catch (e) { toast('打包失敗：' + e.message, 'err'); }
   }
 
   function updateSummary() {

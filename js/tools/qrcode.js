@@ -1,4 +1,4 @@
-import { h, toolHeader, field, segmented, select, numberInput, rangeInput, checkbox, toast, downloadBlob, sanitizeName, formatBytes } from '../core/ui.js';
+import { h, toolHeader, field, segmented, select, numberInput, rangeInput, checkbox, toast, downloadBlob, saveAsFile, sanitizeName, formatBytes } from '../core/ui.js';
 import { encodeQR } from '../core/qr-encoder.js';
 import { decodeImage, makeCanvas, canvasToBlob, releaseCanvas } from '../core/image.js';
 import { readTableFile } from '../core/table-import.js';
@@ -175,8 +175,8 @@ export function render(root, t) {
           h('button', { type: 'button', class: 'btn small', onclick: () => { if (o.logo) o.logo.close(); o.logo = null; o.logoDataUrl = null; logoInput.value = ''; logoInfo.textContent = ''; update(); } }, '移除 Logo')))),
     h('div', { class: 'panel' }, h('h3', {}, '預覽'), preview, info, checks,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn primary', onclick: async () => { if (!current) return toast('請先輸入內容', 'err'); downloadBlob(await canvasToBlob(current, 'image/png'), 'qrcode.png'); } }, '下載 PNG'),
-        h('button', { class: 'btn', onclick: () => { if (!current) return toast('請先輸入內容', 'err'); downloadBlob(new Blob([buildSVG(o, o.logoDataUrl)], { type: 'image/svg+xml' }), 'qrcode.svg'); } }, '下載 SVG（向量）'))));
+        h('button', { class: 'btn primary', onclick: async () => { if (!current) return toast('請先輸入內容', 'err'); saveAsFile(await canvasToBlob(current, 'image/png'), 'qrcode.png'); } }, '儲存 PNG…'),
+        h('button', { class: 'btn', onclick: () => { if (!current) return toast('請先輸入內容', 'err'); saveAsFile(new Blob([buildSVG(o, o.logoDataUrl)], { type: 'image/svg+xml' }), 'qrcode.svg'); } }, '儲存 SVG（向量）…'))));
 
   // 批次
   let rows = [], header = [], colContent = 0, colCaption = -1, colName = -1, batchFmt = 'png';
@@ -232,12 +232,12 @@ export function render(root, t) {
       }
       if (errs.length) zip.file('_錯誤清單.txt', errs.join('\r\n'));
       const blob = await zip.generateAsync({ type: 'blob' });
-      downloadBlob(blob, 'QRCode批次.zip');
+      await saveAsFile(blob, 'QRCode批次.zip');
       batchStatus.textContent = `完成：成功 ${okCount} 個` + (errs.length ? `，${errs.length} 筆有問題（見 ZIP 內的錯誤清單）` : '') + `・${formatBytes(blob.size)}`;
     } catch (e) { toast(e.message, 'err'); }
     genBtn.disabled = false;
-  } }, '批次產生並下載 ZIP');
-  const template = () => downloadBlob(new Blob(['﻿網址,標題,檔名\r\nhttps://www.example.com/work01,作品 01 王小明,01_王小明\r\nhttps://www.example.com/work02,作品 02 林小華,02_林小華\r\n'], { type: 'text/csv' }), 'QRCode批次範本.csv');
+  } }, '批次產生並儲存 ZIP…');
+  const template = () => saveAsFile(new Blob(['﻿網址,標題,檔名\r\nhttps://www.example.com/work01,作品 01 王小明,01_王小明\r\nhttps://www.example.com/work02,作品 02 林小華,02_林小華\r\n'], { type: 'text/csv' }), 'QRCode批次範本.csv');
 
   const batchPanel = h('div', { class: 'panel' },
     h('h3', {}, '批次生成（Excel／CSV 清單）'),

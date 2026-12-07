@@ -1,4 +1,4 @@
-import { h, toolHeader, field, segmented, checkbox, toast, downloadBlob, splitName, sanitizeName } from '../core/ui.js';
+import { h, toolHeader, field, segmented, checkbox, toast, downloadBlob, saveAsFile, splitName, sanitizeName } from '../core/ui.js';
 import { parseSubtitle, cleanCues, toSRT, toVTT, toTXT, youtubeId, fmtShort } from '../core/subtitle.js';
 import { decodeText } from '../core/table-import.js';
 import { makeDocx, printAsPdf } from '../core/docx-lite.js';
@@ -143,11 +143,11 @@ export function render(root, t) {
   const exportAs = async fmt => {
     if (!editor.value.trim()) return toast('沒有內容可以匯出', 'err');
     try {
-      if (fmt === o.format) return downloadBlob(new Blob(['﻿' + editor.value.replace(/\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' }), `${baseName()}.${fmt}`);
-      if (fmt === 'docx') return downloadBlob(await makeDocx(baseName(), txtForDoc()), baseName() + '.docx');
+      if (fmt === o.format) return saveAsFile(new Blob(['﻿' + editor.value.replace(/\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' }), `${baseName()}.${fmt}`);
+      if (fmt === 'docx') return saveAsFile(() => makeDocx(baseName(), txtForDoc()), baseName() + '.docx');
       if (fmt === 'pdf') { try { return printAsPdf(baseName(), txtForDoc()); } catch (e) { return toast(e.message + '。也可以先下載 Word 檔，再用 Word 另存為 PDF。', 'err'); } }
       if (dirty) toast('注意：匯出其他格式時以整理後的原始內容產生，不含你在編輯區的手動修改');
-      downloadBlob(new Blob(['﻿' + build(cues, fmt).replace(/\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' }), `${baseName()}.${fmt}`);
+      saveAsFile(new Blob(['﻿' + build(cues, fmt).replace(/\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' }), `${baseName()}.${fmt}`);
     } catch (e) { toast(e.message, 'err'); }
   };
   const batchExport = async () => {
@@ -160,7 +160,7 @@ export function render(root, t) {
       catch (e) { errs.push(`${s.name}：${e.message}`); }
     }
     if (errs.length) zip.file('_錯誤清單.txt', errs.join('\r\n'));
-    downloadBlob(await zip.generateAsync({ type: 'blob' }), '字幕整理.zip');
+    await saveAsFile(await zip.generateAsync({ type: 'blob' }), '字幕整理.zip');
   };
 
   root.append(
@@ -178,10 +178,10 @@ export function render(root, t) {
       editor,
       h('div', { class: 'actions' },
         h('button', { class: 'btn primary', onclick: async () => { try { await navigator.clipboard.writeText(editor.value); toast('已複製完整內容'); } catch { editor.select(); document.execCommand('copy'); toast('已複製'); } } }, '一鍵複製'),
-        h('button', { class: 'btn', onclick: () => exportAs('txt') }, '下載 TXT'),
-        h('button', { class: 'btn', onclick: () => exportAs('srt') }, '下載 SRT'),
-        h('button', { class: 'btn', onclick: () => exportAs('vtt') }, '下載 VTT'),
-        h('button', { class: 'btn', onclick: () => exportAs('docx') }, '下載 Word'),
+        h('button', { class: 'btn', onclick: () => exportAs('txt') }, '儲存 TXT…'),
+        h('button', { class: 'btn', onclick: () => exportAs('srt') }, '儲存 SRT…'),
+        h('button', { class: 'btn', onclick: () => exportAs('vtt') }, '儲存 VTT…'),
+        h('button', { class: 'btn', onclick: () => exportAs('docx') }, '儲存 Word…'),
         h('button', { class: 'btn', onclick: () => exportAs('pdf') }, '列印／另存 PDF'),
-        h('button', { class: 'btn', onclick: batchExport }, '多檔批次匯出 ZIP'))));
+        h('button', { class: 'btn', onclick: batchExport }, '多檔批次匯出 ZIP…'))));
 }
