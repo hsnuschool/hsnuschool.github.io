@@ -14,10 +14,23 @@ export function textToPageUrl(text) {
   return `${PAGE_BASE}/t/#b.` + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+// 作品說明：依欄位組成說明頁文字（第一行標題、接著作者與媒材資訊、空一行後為創作理念）
+export function composeArtwork(a) {
+  const title = (a.artTitle || '').trim();
+  const lines = [title ? (/^[《「『〈]/.test(title) ? title : `《${title}》`) : '作品說明'];
+  const who = [a.artClass, a.artName].map(x => (x || '').trim()).filter(Boolean).join('　');
+  if (who) lines.push(who);
+  const spec = [a.artMedium, a.artSize, a.artYear].map(x => String(x || '').trim()).filter(Boolean).join('｜');
+  if (spec) lines.push(spec);
+  const st = (a.artStatement || '').trim();
+  return lines.join('\n') + (st ? '\n\n' + st : '');
+}
+
 export function buildContent(type, d) {
   switch (type) {
     case 'url': { let u = (d.url || '').trim(); if (u && !/^[a-z][\w+.-]*:/i.test(u)) u = 'https://' + u; return u; }
     case 'text': return d.text && d.asPage ? textToPageUrl(d.text) : (d.text || '');
+    case 'artwork': return (d.artTitle || d.artStatement || '').trim() ? textToPageUrl(composeArtwork(d)) : '';
     case 'wifi': return `WIFI:T:${d.enc || 'WPA'};S:${esc(d.ssid || '')};${d.enc === 'nopass' ? '' : `P:${esc(d.pass || '')};`}${d.hidden ? 'H:true;' : ''};`;
     case 'email': {
       const qs = [d.subject && 'subject=' + encodeURIComponent(d.subject), d.body && 'body=' + encodeURIComponent(d.body)].filter(Boolean).join('&');
@@ -111,7 +124,7 @@ async function verifyDecode(canvas, expected) {
 }
 
 export function render(root, t) {
-  const d = { url: 'https://', text: '', asPage: true, ssid: '', pass: '', enc: 'WPA', hidden: false, email: '', subject: '', body: '', name: '', org: '', title: '', tel: '', web: '' };
+  const d = { artTitle: '', artClass: '', artName: '', artMedium: '', artSize: '', artYear: String(new Date().getFullYear()), artStatement: '', artCaption: true, url: 'https://', text: '', asPage: true, ssid: '', pass: '', enc: 'WPA', hidden: false, email: '', subject: '', body: '', name: '', org: '', title: '', tel: '', web: '' };
   const o = { type: 'url', fg: '#111111', bg: '#ffffff', size: 1024, margin: 4, ecl: 'M', logo: null, logoScale: 0.2, logoDataUrl: null, caption: '', dots: false };
 
   root.append(toolHeader(t, { extra: '製作網址、文字、Wi-Fi、名片、Email 的 QR Code，可改顏色、加 Logo 與標題，也能從 Excel／CSV 清單一次產生上百個。' }));
@@ -124,10 +137,11 @@ export function render(root, t) {
   const update = () => { clearTimeout(tmr); tmr = setTimeout(doUpdate, 120); };
   async function doUpdate() {
     o.content = buildContent(o.type, d);
+    o.autoCaption = o.type === 'artwork' && d.artCaption && !o.caption ? (d.artTitle.trim() ? (/^[《「『〈]/.test(d.artTitle.trim()) ? d.artTitle.trim() : `《${d.artTitle.trim()}》`) + (d.artName.trim() ? '  ' + d.artName.trim() : '') : '') : '';
     preview.innerHTML = ''; checks.innerHTML = '';
     if (!o.content || o.content === 'https://') { preview.append(h('p', { class: 'muted' }, '輸入內容後會即時預覽')); current = null; info.textContent = ''; return; }
     try {
-      const { canvas, qr } = drawQR(o);
+      const { canvas, qr } = drawQR({ ...o, caption: o.caption || o.autoCaption });
       current = canvas;
       canvas.style.maxWidth = '320px'; canvas.style.width = '100%'; canvas.style.height = 'auto';
       preview.append(canvas);
@@ -140,6 +154,7 @@ export function render(root, t) {
     } catch (e) { preview.append(h('p', { class: 'note danger' }, e.message)); current = null; }
   }
 
+  const artCount = h('span', {}, '0 字');
   const inp = (key, attrs = {}) => h('input', { type: 'text', value: d[key], ...attrs, oninput: e => { d[key] = e.target.value; update(); } });
   const forms = {
     url: h('div', { class: 'fields' }, field('網址', inp('url', { type: 'url', placeholder: 'https://' }), { wide: true })),
@@ -152,6 +167,19 @@ export function render(root, t) {
       field('加密方式', select([['WPA', 'WPA／WPA2／WPA3'], ['WEP', 'WEP'], ['nopass', '無密碼']], d.enc, v => { d.enc = v; update(); })),
       h('div', { class: 'field' }, h('span', {}, ' '), checkbox('隱藏的網路', false, v => { d.hidden = v; update(); }))),
     email: h('div', { class: 'fields' }, field('收件者 Email', inp('email', { type: 'email' })), field('主旨', inp('subject')), field('內容', inp('body'), { wide: true })),
+    artwork: h('div', {},
+      h('div', { class: 'fields' },
+        field('作品名稱', inp('artTitle', { placeholder: '例如：潮間帶' })),
+        field('班級', inp('artClass', { placeholder: '例如：高二美術班' })),
+        field('作者', inp('artName', { placeholder: '姓名' })),
+        field('媒材', inp('artMedium', { placeholder: '例如：壓克力、綜合媒材' })),
+        field('尺寸', inp('artSize', { placeholder: '例如：60×90 cm' })),
+        field('年份', inp('artYear')),
+        field('創作理念', h('textarea', { rows: 6, placeholder: '寫下你的創作想法，建議 150 字以內，QR Code 比較好掃。', oninput: e => { d.artStatement = e.target.value; artCount.textContent = `${e.target.value.trim().length} 字` + (e.target.value.trim().length > 200 ? '・字數較多，QR Code 會變密，列印請至少 5 公分' : ''); update(); } }), { wide: true })),
+      h('div', { class: 'muted', style: { fontSize: '.82rem', marginTop: '4px' } }, artCount),
+      checkbox('QR Code 下方顯示作品名稱與作者', d.artCaption, v => { d.artCaption = v; update(); }),
+      h('p', { class: 'muted', style: { fontSize: '.82rem', margin: '4px 0 8px' } }, '觀眾用手機掃描後，會打開排版好的作品說明頁（iPhone、Android 皆可）。內容存在 QR Code 裡，網站不保存資料；印出後無法修改，要修改請重新產生。'),
+      h('button', { type: 'button', class: 'btn small', onclick: () => { if (!d.artTitle.trim() && !d.artStatement.trim()) return toast('請先填寫作品名稱或創作理念', 'err'); window.open(textToPageUrl(composeArtwork(d)), '_blank', 'noopener'); } }, '預覽說明頁 ↗')),
     vcard: h('div', { class: 'fields' }, field('姓名', inp('name')), field('單位', inp('org')), field('職稱', inp('title')), field('電話', inp('tel', { type: 'tel' })), field('Email', inp('email', { type: 'email' })), field('網站', inp('web'))),
   };
   const formBox = h('div', { style: { marginTop: '12px' } }, forms.url);
@@ -171,7 +199,7 @@ export function render(root, t) {
   const single = h('div', { class: 'layout-2' },
     h('div', { class: 'panel' },
       h('h3', {}, '內容'),
-      segmented([['url', '網址'], ['text', '文字'], ['wifi', 'Wi-Fi'], ['vcard', '聯絡資訊'], ['email', 'Email']], o.type, v => { o.type = v; formBox.innerHTML = ''; formBox.append(forms[v]); update(); }),
+      segmented([['url', '網址'], ['artwork', '作品說明'], ['text', '文字'], ['wifi', 'Wi-Fi'], ['vcard', '聯絡資訊'], ['email', 'Email']], o.type, v => { o.type = v; formBox.innerHTML = ''; formBox.append(forms[v]); update(); }),
       formBox,
       h('h3', { style: { marginTop: '18px' } }, '樣式'),
       h('div', { class: 'fields' },
@@ -187,17 +215,31 @@ export function render(root, t) {
           h('button', { type: 'button', class: 'btn small', onclick: () => { if (o.logo) o.logo.close(); o.logo = null; o.logoDataUrl = null; logoInput.value = ''; logoInfo.textContent = ''; update(); } }, '移除 Logo')))),
     h('div', { class: 'panel' }, h('h3', {}, '預覽'), preview, info, checks,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn primary', onclick: async () => { if (!current) return toast('請先輸入內容', 'err'); saveAsFile(await canvasToBlob(current, 'image/png'), 'qrcode.png'); } }, '儲存 PNG…'),
-        h('button', { class: 'btn', onclick: () => { if (!current) return toast('請先輸入內容', 'err'); saveAsFile(new Blob([buildSVG(o, o.logoDataUrl)], { type: 'image/svg+xml' }), 'qrcode.svg'); } }, '儲存 SVG（向量）…'))));
+        h('button', { class: 'btn primary', onclick: async () => { if (!current) return toast('請先輸入內容', 'err'); saveAsFile(await canvasToBlob(current, 'image/png'), (o.type === 'artwork' && d.artTitle.trim() ? sanitizeName(d.artTitle.trim()) : 'qrcode') + '.png'); } }, '儲存 PNG…'),
+        h('button', { class: 'btn', onclick: () => { if (!current) return toast('請先輸入內容', 'err'); saveAsFile(new Blob([buildSVG({ ...o, caption: o.caption || o.autoCaption }, o.logoDataUrl)], { type: 'image/svg+xml' }), (o.type === 'artwork' && d.artTitle.trim() ? sanitizeName(d.artTitle.trim()) : 'qrcode') + '.svg'); } }, '儲存 SVG（向量）…'))));
 
   // 批次
-  let rows = [], header = [], colContent = 0, colCaption = -1, colName = -1, batchFmt = 'png', batchAsPage = true;
+  let rows = [], header = [], colContent = 0, colCaption = -1, colName = -1, batchFmt = 'png', batchAsPage = true, batchMode = 'general';
+  const artCols = { artTitle: -1, artClass: -1, artName: -1, artMedium: -1, artSize: -1, artYear: -1, artStatement: -1 };
+  const ART_LABEL = { artTitle: '作品名稱', artClass: '班級', artName: '作者', artMedium: '媒材', artSize: '尺寸', artYear: '年份', artStatement: '創作理念' };
+  const ART_RE = { artTitle: /作品名稱|作品|題目|title/i, artClass: /班級|class/i, artName: /作者|姓名|name|創作者/i, artMedium: /媒材|材質|medium/i, artSize: /尺寸|size/i, artYear: /年份|年度|year/i, artStatement: /理念|說明|自述|statement|介紹/i };
+  const rowArt = r => Object.fromEntries(Object.entries(artCols).map(([k, c]) => [k, c >= 0 ? String(r[c] ?? '') : '']));
   const tableBox = h('div');
   const batchStatus = h('div', { class: 'muted' });
   const renderTable = () => {
     tableBox.innerHTML = '';
     if (!rows.length) return;
     const opts = [[-1, '（不使用）'], ...header.map((x, i) => [i, `${String.fromCharCode(65 + i)} 欄：${x || '(空白)'}`])];
+    if (batchMode === 'artwork') {
+      tableBox.append(h('div', { class: 'fields' },
+        Object.keys(artCols).map(k => field(ART_LABEL[k] + ' 欄位', select(opts, artCols[k], v => { artCols[k] = +v; renderTable(); }))),
+        field('檔名欄位', select(opts, colName, v => { colName = +v; renderTable(); })),
+        field('格式', select([['png', 'PNG'], ['svg', 'SVG']], batchFmt, v => { batchFmt = v; }))));
+      const tbl = h('table', { class: 'simple', style: { marginTop: '10px' } }, h('tr', {}, h('th', {}, '#'), h('th', {}, '作品'), h('th', {}, '作者'), h('th', {}, '理念字數')));
+      rows.slice(0, 8).forEach((r, i) => { const a = rowArt(r); tbl.append(h('tr', {}, h('td', {}, i + 1), h('td', {}, a.artTitle), h('td', {}, [a.artClass, a.artName].filter(Boolean).join(' ')), h('td', {}, a.artStatement.trim().length))); });
+      tableBox.append(h('div', { style: { overflowX: 'auto' } }, tbl), h('p', { class: 'muted' }, `共 ${rows.length} 件作品${rows.length > 8 ? '，只顯示前 8 件' : ''}。每件產生一個 QR Code，下方印作品名稱與作者，掃描後顯示作品說明頁。`));
+      return;
+    }
     tableBox.append(h('div', { class: 'fields' },
       field('QR Code 內容欄位', select(opts.slice(1), colContent, v => { colContent = +v; renderTable(); })),
       field('下方標題欄位', select(opts, colCaption, v => { colCaption = +v; renderTable(); })),
@@ -218,6 +260,8 @@ export function render(root, t) {
     colContent = Math.max(0, header.findIndex(x => /網址|url|內容|link|連結/i.test(x)));
     colCaption = header.findIndex(x => /標題|名稱|title|caption|姓名|作品/i.test(x));
     colName = header.findIndex(x => /檔名|file|編號|座號/i.test(x));
+    for (const k in artCols) artCols[k] = header.findIndex(x => ART_RE[k].test(x));
+    if (artCols.artTitle >= 0 && artCols.artStatement >= 0 && batchMode !== 'artwork') { batchMode = 'artwork'; modeSeg.replaceWith(modeSeg = makeModeSeg()); toast('偵測到作品說明清單，已切換為「作品說明」模式'); }
     renderTable();
   }
   const genBtn = h('button', { class: 'btn primary', onclick: async () => {
@@ -230,11 +274,23 @@ export function render(root, t) {
       let okCount = 0; const errs = [];
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
-        let content = String(r[colContent] ?? '').trim();
-        if (content && batchAsPage && !/^[a-z][\w+.-]*:/i.test(content)) content = textToPageUrl(content);
+        let content, caption, fallbackName;
+        if (batchMode === 'artwork') {
+          const a = rowArt(r);
+          if (!a.artTitle.trim() && !a.artStatement.trim()) { errs.push(`第 ${i + 1} 筆沒有作品名稱與理念`); continue; }
+          content = textToPageUrl(composeArtwork(a));
+          const t = a.artTitle.trim();
+          caption = (t ? (/^[《「『〈]/.test(t) ? t : `《${t}》`) : '') + (a.artName.trim() ? '  ' + a.artName.trim() : '');
+          fallbackName = `${String(i + 1).padStart(2, '0')}_${a.artName.trim() || t || '作品'}`;
+        } else {
+          content = String(r[colContent] ?? '').trim();
+          if (content && batchAsPage && !/^[a-z][\w+.-]*:/i.test(content)) content = textToPageUrl(content);
+          caption = colCaption >= 0 ? String(r[colCaption] ?? '') : o.caption;
+          fallbackName = `qr_${String(i + 1).padStart(3, '0')}`;
+        }
         if (!content) { errs.push(`第 ${i + 1} 筆內容空白`); continue; }
-        const oo = { ...o, content, caption: colCaption >= 0 ? String(r[colCaption] ?? '') : o.caption };
-        let base = sanitizeName(colName >= 0 && r[colName] ? r[colName] : `qr_${String(i + 1).padStart(3, '0')}`);
+        const oo = { ...o, content, caption };
+        let base = sanitizeName(colName >= 0 && r[colName] ? r[colName] : fallbackName);
         let nm = base, k = 1; while (used.has(nm)) nm = `${base}_${++k}`; used.add(nm);
         try {
           if (batchFmt === 'svg') zip.file(nm + '.svg', buildSVG(oo, o.logoDataUrl));
@@ -250,17 +306,21 @@ export function render(root, t) {
     } catch (e) { toast(e.message, 'err'); }
     genBtn.disabled = false;
   } }, '批次產生並儲存 ZIP…');
-  const template = () => saveAsFile(new Blob(['﻿網址,標題,檔名\r\nhttps://www.example.com/work01,作品 01 王小明,01_王小明\r\nhttps://www.example.com/work02,作品 02 林小華,02_林小華\r\n'], { type: 'text/csv' }), 'QRCode批次範本.csv');
+  const artTemplate = () => saveAsFile(new Blob(['\ufeff作品名稱,班級,作者,媒材,尺寸,年份,創作理念\r\n潮間帶,高二美術班,林予安,壓克力、綜合媒材,60×90 cm,2026,退潮之後，海與陸地交界處留下許多小小的水窪，每一個都是暫時的世界。\r\n城市切片,高二美術班,陳柏宇,數位版畫,A3,2026,把每天上學經過的街角拆成色塊，重新組合成我記憶中的城市。\r\n'], { type: 'text/csv' }), '作品說明範本.csv');
+  const makeModeSeg = () => segmented([['general', '網址／文字清單'], ['artwork', '作品說明清單（展覽用）']], batchMode, v => { batchMode = v; renderTable(); });
+  let modeSeg = makeModeSeg();
+  const template = () => batchMode === 'artwork' ? artTemplate() : saveAsFile(new Blob(['﻿網址,標題,檔名\r\nhttps://www.example.com/work01,作品 01 王小明,01_王小明\r\nhttps://www.example.com/work02,作品 02 林小華,02_林小華\r\n'], { type: 'text/csv' }), 'QRCode批次範本.csv');
 
   const batchPanel = h('div', { class: 'panel' },
     h('h3', {}, '批次生成（Excel／CSV 清單）'),
     h('p', { class: 'muted' }, '適合展覽作品、教室、設備標籤。每一列產生一個 QR Code，可指定下方標題與檔名。清單只在本機讀取。'),
+    h('div', { style: { margin: '4px 0 12px' } }, modeSeg),
     h('div', { class: 'row' },
       h('label', { class: 'btn' }, '選擇 Excel／CSV 檔', h('input', { type: 'file', class: 'hidden', accept: '.csv,.txt,.xlsx', onchange: async e => {
         const f = e.target.files[0]; e.target.value = ''; if (!f) return;
         try { loadRows(await readTableFile(f)); } catch (err) { toast(err.message, 'err'); }
       } })),
-      h('button', { class: 'btn', type: 'button', onclick: template }, '下載範本 CSV'),
+      h('button', { class: 'btn', type: 'button', onclick: template }, '儲存範本 CSV…'),
       h('label', { class: 'check' }, hasHeader, '第一列是欄位名稱'),
       checkbox('文字內容轉成說明頁連結（iPhone 適用）', batchAsPage, v => { batchAsPage = v; })),
     tableBox,
