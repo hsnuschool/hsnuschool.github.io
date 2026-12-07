@@ -7,9 +7,9 @@ import { canvasToBlob } from '../core/image.js';
 import { readTableFile } from '../core/table-import.js';
 
 // 學校帳號登入的短網址後台（Google Apps Script 網頁應用程式網址）。設定完成後貼在這裡。
-export const SCHOOL_APP_URL = '';
+export const SCHOOL_APP_URL = (window.HSNU_CONFIG && window.HSNU_CONFIG.SCHOOL_APP_URL) || '';
 
-const RESERVED = new Set(['apps-script', 'css', 'js', 'vendor', 'tests', 'index', 'index.html', 'readme', 'readme.md', '404', '404.html', 'links', 'links.json', 'admin', 'api', 'assets', 'about', 'favicon.ico', 'robots.txt', 'build-version.py', 'license', 't']);
+const RESERVED = new Set(['apps-script', 'config', 'config.js', 'css', 'js', 'vendor', 'tests', 'index', 'index.html', 'readme', 'readme.md', '404', '404.html', 'links', 'links.json', 'admin', 'api', 'assets', 'about', 'favicon.ico', 'robots.txt', 'build-version.py', 'license', 't']);
 const SHORTENERS = /(^|\.)(bit\.ly|tinyurl\.com|reurl\.cc|ppt\.cc|goo\.gl|t\.co|is\.gd|cutt\.ly|lihi\d?\.(cc|com)|rebrand\.ly|ow\.ly|shorturl\.at|s\.id)$/i;
 
 const store = {

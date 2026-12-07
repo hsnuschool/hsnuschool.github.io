@@ -2,15 +2,49 @@
 <html lang="zh-Hant-TW"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>找不到頁面｜附中數位百寶箱</title>
-<style>body{font:16px/1.7 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#0f2236;background:#f6f8fa;max-width:560px;margin:16vh auto;padding:0 20px}h1{font-size:1.5rem}a{color:#1f7fd1}code{background:#e9f3fc;padding:2px 6px;border-radius:4px}</style>
+<title>附中數位百寶箱</title>
+<style>body{font:16px/1.7 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#0f2236;background:#f6f8fa;max-width:560px;margin:16vh auto;padding:0 20px}h1{font-size:1.4rem}a{color:#1f7fd1;word-break:break-all}code{background:#e9f3fc;padding:2px 6px;border-radius:4px}.muted{color:#5a6b7d}</style>
+<script src="/config.js"></script>
 </head><body>
-<h1>找不到這個頁面或短網址</h1>
-<p>網址 <code id="p"></code> 不存在。可能是代碼打錯（只能用小寫英文、數字與 -）、短網址已被刪除，或剛建立還沒生效（約需 1 分鐘）。</p>
-<p><a href="/">回到附中數位百寶箱</a></p>
+<div id="box"><p class="muted">正在前往…</p></div>
 <script>
-  // 大寫代碼自動轉小寫再試一次
-  var p = location.pathname; document.getElementById('p').textContent = p;
-  if (p !== p.toLowerCase()) location.replace(p.toLowerCase() + location.search);
+{
+  const box = document.getElementById('box');
+  const path = location.pathname.replace(/^\/+|\/+$/g, '');
+  const code = decodeURIComponent(path.split('/')[0] || '').toLowerCase();
+  const cfg = window.HSNU_CONFIG || {};
+  const notFound = why => {
+    box.innerHTML = '<h1>找不到這個頁面或短網址</h1><p>網址 <code></code> 不存在。</p><p class="muted"></p><p><a href="/">回到附中數位百寶箱</a></p>';
+    box.querySelector('code').textContent = '/' + path;
+    box.querySelector('.muted').textContent = why;
+  };
+  // 簡易 CSV 解析（支援引號）
+  const parseCSV = t => {
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  };
+  if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(code)) notFound('網址格式不正確。');
+  else if (!cfg.SHORTLINK_CSV) notFound('短網址功能尚未設定完成。');
+  else {
+    fetch(cfg.SHORTLINK_CSV, { cache: 'no-store' })
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(t => {
+        const hit = parseCSV(t).find(r => String(r[0] || '').trim().toLowerCase() === code);
+        const url = hit && String(hit[1] || '').trim();
+        if (url && /^https?:\/\//i.test(url)) { location.replace(url); box.innerHTML = '<p>正在前往：<br><a></a></p>'; const a = box.querySelector('a'); a.href = url; a.textContent = url; }
+        else notFound('可能是代碼打錯、短網址已被刪除，或剛建立還沒生效（約需 5 分鐘）。');
+      })
+      .catch(() => notFound('暫時無法讀取短網址清單，請稍後再試或確認網路連線。'));
+  }
+}
 </script>
 </body></html>

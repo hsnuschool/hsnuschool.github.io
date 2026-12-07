@@ -1,16 +1,16 @@
 /**
- * 附中數位百寶箱｜短網址後台（Google Apps Script）
- * 用學校 Google 帳號登入即可建立短網址；GitHub 金鑰只存在「指令碼屬性」，使用者看不到。
- * 免費、不需信用卡。資料紀錄在這份試算表（短網址清單、管理者）。
+ * 附中數位百寶箱｜短網址後台（Google Apps Script，不需要 GitHub 金鑰）
+ * - 用學校 Google 帳號登入即可建立短網址
+ * - 完整紀錄存在「短網址清單」分頁（含建立者，只有你看得到）
+ * - 「公開清單」分頁只有「代碼、網址」兩欄，發布到網路後，網站依此清單轉址
+ * 免費、不需信用卡。
  */
 const CONFIG = {
-  OWNER: 'hsnuschool',
-  REPO: 'hsnuschool.github.io',
   BASE: 'https://hsnuschool.github.io',
   DOMAIN: 'gs.hs.ntnu.edu.tw',   // 只允許這個網域的帳號
   DAILY_LIMIT: 20,               // 每人每天最多建立幾個（防濫用）
 };
-const RESERVED = ['css', 'js', 'vendor', 'tests', 't', 'index', 'index.html', 'readme', 'readme.md', '404', '404.html', 'links', 'links.json', 'admin', 'api', 'assets', 'about', 'apps-script', 'favicon.ico', 'robots.txt', 'license'];
+const RESERVED = ['css', 'js', 'vendor', 'tests', 't', 'index', 'index.html', 'readme', 'readme.md', '404', '404.html', 'links', 'links.json', 'admin', 'api', 'assets', 'about', 'apps-script', 'config', 'config.js', 'favicon.ico', 'robots.txt', 'license'];
 const SHORTENERS = /(^|\.)(bit\.ly|tinyurl\.com|reurl\.cc|ppt\.cc|goo\.gl|t\.co|is\.gd|cutt\.ly|lihi\d?\.(cc|com)|rebrand\.ly|ow\.ly|shorturl\.at|s\.id)$/i;
 
 function doGet() {
@@ -62,39 +62,13 @@ function checkCode_(c) {
   if (RESERVED.indexOf(c) >= 0) throw new Error('「' + c + '」是網站保留字，請換一個');
 }
 
-// ── GitHub ──
-function gh_(method, path, body) {
-  const token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
-  if (!token) throw new Error('管理老師尚未設定 GITHUB_TOKEN（專案設定 → 指令碼屬性）');
-  const res = UrlFetchApp.fetch('https://api.github.com/repos/' + CONFIG.OWNER + '/' + CONFIG.REPO + '/contents/' + path, {
-    method: method, muteHttpExceptions: true, contentType: 'application/json',
-    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
-    payload: body ? JSON.stringify(body) : undefined,
-  });
-  const code = res.getResponseCode();
-  if (code === 401) throw new Error('GitHub 金鑰無效或過期，請管理老師更新 GITHUB_TOKEN');
-  if (code === 403) throw new Error('GitHub 金鑰權限不足（Contents 需為 Read and write）');
-  return { code: code, json: code < 300 && res.getContentText() ? JSON.parse(res.getContentText()) : null };
-}
-function sha_(path) { const r = gh_('get', path); return r.code === 200 ? r.json.sha : null; }
-function b64_(s) { return Utilities.base64Encode(s, Utilities.Charset.UTF_8); }
-function esc_(s) { return String(s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); }
-function redirectPage_(code, url) {
-  const u = esc_(url);
-  return '<!DOCTYPE html>\n<html lang="zh-Hant-TW"><head><meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex">\n' +
-    '<meta http-equiv="refresh" content="0; url=' + u + '">\n<link rel="canonical" href="' + u + '">\n<title>' + u + '</title>\n' +
-    '<style>body{font:16px/1.6 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#0f2236;max-width:560px;margin:18vh auto;padding:0 20px}a{color:#1f7fd1;word-break:break-all}small{color:#5a6b7d}</style>\n' +
-    '<script>location.replace(' + JSON.stringify(url).replace(/</g, '\\u003c') + ');</script>\n</head><body>\n<p>正在前往：<br><a href="' + u + '">' + u + '</a></p>\n' +
-    '<p><small>附中數位百寶箱短網址・代碼 ' + esc_(code) + '・若沒有自動跳轉，請點上方連結。</small></p>\n</body></html>\n';
-}
-function syncLinksJson_(mutate) {
-  const r = gh_('get', 'links.json');
-  let links = {}, sha = null;
-  if (r.code === 200) { sha = r.json.sha; links = JSON.parse(Utilities.newBlob(Utilities.base64Decode(r.json.content)).getDataAsString('UTF-8') || '{}'); }
-  mutate(links);
-  const body = { message: '更新短網址清單', content: b64_(JSON.stringify(links, null, 2) + '\n') };
-  if (sha) body.sha = sha;
-  gh_('put', 'links.json', body);
+// ── 公開清單（只有代碼與網址，供網站轉址；請「發布到網路」為 CSV） ──
+function rebuildPublic_() {
+  const sh = sheet_('公開清單', ['code', 'url']);
+  const active = rows_().filter(function (r) { return r.status !== '已刪除'; });
+  const data = [['code', 'url']].concat(active.map(function (r) { return [r.code, r.url]; }));
+  sh.clearContents();
+  sh.getRange(1, 1, data.length, 2).setValues(data);
 }
 
 // ── 給網頁呼叫的函式 ──
@@ -118,16 +92,9 @@ function createLink(code, url, note) {
     const today = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd');
     const count = rows.filter(function (r) { return r.owner === email && r.created === today; }).length;
     if (!isAdmin_(email) && count >= CONFIG.DAILY_LIMIT) throw new Error('今天已建立 ' + count + ' 個短網址，達到每日上限，請明天再試');
-    const path = code + '/index.html';
-    const sha = sha_(path);
-    if (sha && !existing) throw new Error('代碼「' + code + '」已存在，請換一個');
-    const body = { message: '短網址 ' + code + '（' + email + '）', content: b64_(redirectPage_(code, url)) };
-    if (sha) body.sha = sha;
-    const r = gh_('put', path, body);
-    if (r.code >= 300) throw new Error('GitHub 建立失敗（' + r.code + '）');
-    if (existing) { listSheet_().getRange(existing.row, 2, 1, 5).setValues([[url, note, existing.owner, new Date(), '更新']]); }
+    if (existing) listSheet_().getRange(existing.row, 2, 1, 5).setValues([[url, note, existing.owner, new Date(), '更新']]);
     else listSheet_().appendRow([code, url, note, email, new Date(), '啟用']);
-    syncLinksJson_(function (l) { l[code] = { url: url, title: note, created: today }; });
+    rebuildPublic_();
     return { short: CONFIG.BASE + '/' + code };
   } finally { lock.releaseLock(); }
 }
@@ -140,17 +107,14 @@ function deleteLink(code) {
     const r = rows_().filter(function (x) { return x.code === code && x.status !== '已刪除'; })[0];
     if (!r) throw new Error('找不到這個短網址');
     if (r.owner !== email && !isAdmin_(email)) throw new Error('只能刪除自己建立的短網址');
-    const path = code + '/index.html';
-    const sha = sha_(path);
-    if (sha) { const d = gh_('delete', path, { message: '刪除短網址 ' + code + '（' + email + '）', sha: sha }); if (d.code >= 300) throw new Error('GitHub 刪除失敗（' + d.code + '）'); }
     listSheet_().getRange(r.row, 6).setValue('已刪除');
-    syncLinksJson_(function (l) { delete l[code]; });
+    rebuildPublic_();
     return true;
   } finally { lock.releaseLock(); }
 }
 
-/** 設定完成後，在編輯器上方選這個函式按「執行」，可測試 GitHub 金鑰是否正確 */
-function testSetup() {
-  const r = gh_('get', 'index.html');
-  Logger.log(r.code === 200 ? '✅ GitHub 連線成功，可以部署了' : '❌ 連線失敗，代碼 ' + r.code);
+/** 第一次設定：在編輯器上方選這個函式按「執行」，會建立需要的分頁並完成授權 */
+function setup() {
+  listSheet_(); sheet_('管理者', ['管理者 Email（可刪除任何人的短網址）']); rebuildPublic_();
+  Logger.log('✅ 設定完成。下一步：檔案 → 共用 → 發布到網路 → 選「公開清單」、格式選 CSV → 發布。');
 }
