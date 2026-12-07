@@ -36,40 +36,50 @@ function colIndex(ref) {
   return n - 1;
 }
 
-export async function parseXLSX(buf) {
+export async function parseXLSX(buf) { return (await parseXLSXAll(buf, true))[0]?.rows || []; }
+
+// 讀取活頁簿中所有工作表：回傳 [{ name, rows }]
+export async function parseXLSXAll(buf, firstOnly = false) {
   const JSZip = await getJSZip();
   const zip = await JSZip.loadAsync(buf);
   const P = new DOMParser();
   const xml = async p => { const f = zip.file(p); return f ? P.parseFromString(await f.async('string'), 'application/xml') : null; };
   const wb = await xml('xl/workbook.xml');
   if (!wb) throw new Error('不是有效的 Excel（.xlsx）檔案');
-  const firstSheet = wb.getElementsByTagName('sheet')[0];
-  const rid = firstSheet.getAttribute('r:id') || firstSheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
   const rels = await xml('xl/_rels/workbook.xml.rels');
-  let target = 'worksheets/sheet1.xml';
-  for (const r of rels.getElementsByTagName('Relationship')) if (r.getAttribute('Id') === rid) target = r.getAttribute('Target');
-  const sheetPath = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
+  const relMap = {};
+  for (const r of rels.getElementsByTagName('Relationship')) relMap[r.getAttribute('Id')] = r.getAttribute('Target');
   const shared = [];
   const ss = await xml('xl/sharedStrings.xml');
   if (ss) for (const si of ss.getElementsByTagName('si')) shared.push([...si.getElementsByTagName('t')].map(t => t.textContent).join(''));
-  const sheet = await xml(sheetPath);
-  const rows = [];
-  for (const r of sheet.getElementsByTagName('row')) {
-    const ri = parseInt(r.getAttribute('r') || rows.length + 1) - 1;
-    const row = [];
-    for (const c of r.getElementsByTagName('c')) {
-      const ci = colIndex(c.getAttribute('r') || 'A1');
-      const type = c.getAttribute('t');
-      const v = c.getElementsByTagName('v')[0];
-      let val = '';
-      if (type === 's') val = shared[parseInt(v?.textContent)] ?? '';
-      else if (type === 'inlineStr') val = [...c.getElementsByTagName('t')].map(t => t.textContent).join('');
-      else val = v ? v.textContent : '';
-      row[ci] = val;
+  const out = [];
+  for (const sh of wb.getElementsByTagName('sheet')) {
+    const rid = sh.getAttribute('r:id') || sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const target = relMap[rid] || 'worksheets/sheet1.xml';
+    const sheetPath = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
+    const sheet = await xml(sheetPath);
+    if (!sheet) continue;
+    const rows = [];
+    for (const r of sheet.getElementsByTagName('row')) {
+      const ri = parseInt(r.getAttribute('r') || rows.length + 1) - 1;
+      const row = [];
+      for (const c of r.getElementsByTagName('c')) {
+        const ci = colIndex(c.getAttribute('r') || 'A1');
+        const type = c.getAttribute('t');
+        const v = c.getElementsByTagName('v')[0];
+        let val = '';
+        if (type === 's') val = shared[parseInt(v?.textContent)] ?? '';
+        else if (type === 'inlineStr') val = [...c.getElementsByTagName('t')].map(t => t.textContent).join('');
+        else if (type === 'b') val = v && v.textContent === '1' ? 'TRUE' : 'FALSE';
+        else val = v ? v.textContent : '';
+        row[ci] = val;
+      }
+      rows[ri] = Array.from(row, x => x ?? '');
     }
-    rows[ri] = Array.from(row, x => x ?? '');
+    out.push({ name: sh.getAttribute('name') || `工作表${out.length + 1}`, rows: Array.from(rows, x => x ?? []).filter(r => r.some(c => String(c).trim() !== '')) });
+    if (firstOnly) break;
   }
-  return Array.from(rows, x => x ?? []).filter(r => r.some(c => String(c).trim() !== ''));
+  return out;
 }
 
 export async function readTableFile(file) {

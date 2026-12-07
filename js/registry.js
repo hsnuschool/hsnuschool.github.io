@@ -20,9 +20,9 @@ export const TOOLS = [
   { id: 'img-resize', cat: 'img', icon: 'resize', title: '圖片尺寸調整', desc: '等比例縮放或固定尺寸', keywords: '解析度 寬 高 像素 縮放', status: R, module: 'image-resize' },
   { id: 'rename', cat: 'img', icon: 'tag', title: '批次重新命名', desc: '依規則一次改好多個檔名', keywords: '檔名 命名 流水號', status: R, module: 'rename' },
   { id: 'exif', cat: 'privacy', icon: 'pin', title: '移除照片 GPS／EXIF', desc: '清除定位、拍攝裝置等附加資訊', keywords: '定位 隱私 metadata', status: R, module: 'exif-strip' },
-  { id: 'img-crop', cat: 'img', icon: 'crop', title: '圖片裁切／旋轉', desc: '裁切、旋轉、翻轉', status: P, phase: 2 },
-  { id: 'collage', cat: 'img', icon: 'grid', title: '圖片拼貼與長圖', desc: '多張拼貼、長截圖拼接', status: P, phase: 2 },
-  { id: 'palette', cat: 'img', icon: 'drop', title: '色票擷取', desc: '從圖片取出主要配色', status: P, phase: 2 },
+  { id: 'img-crop', cat: 'img', icon: 'crop', title: '圖片裁切／旋轉', desc: '自由裁切、比例裁切、旋轉翻轉，可批次', keywords: '剪裁 轉向 鏡像', status: R, module: 'image-crop' },
+  { id: 'collage', cat: 'img', icon: 'grid', title: '圖片拼貼與作品排版', desc: '網格拼貼、作品縮圖總覽 PDF、長圖拼接', keywords: '拼貼 拼圖 長圖 截圖 作品集 縮圖 排版', status: R, module: 'collage' },
+  { id: 'palette', cat: 'img', icon: 'drop', title: '色票擷取與配色', desc: '從圖片取主色、點選取色、配色建議', keywords: '顏色 配色 取色 色碼 色票', status: R, module: 'palette' },
   { id: 'bg-remove', cat: 'img', icon: 'magic', title: 'AI 圖片去背', desc: '本機開源模型去背', status: P, phase: 3 },
   // 浮水印
   { id: 'watermark', cat: 'wm', icon: 'stamp', title: '圖片浮水印', desc: '文字或 Logo、拖曳定位、滿版、批次', keywords: 'logo 版權 透明 浮水印', status: R, module: 'watermark' },
@@ -32,13 +32,13 @@ export const TOOLS = [
   { id: 'pdf-compress', cat: 'pdf', icon: 'compress', title: 'PDF 壓縮', desc: '保留文字的智慧壓縮，可指定大小', keywords: '縮小 學習歷程 上傳', status: R, module: 'pdf-compress' },
   { id: 'pdf-to-img', cat: 'pdf', icon: 'image', title: 'PDF 轉 JPG／PNG', desc: '每頁轉成圖片，可選解析度', keywords: '轉圖片', status: R, module: 'pdf-to-image' },
   { id: 'img-to-pdf', cat: 'pdf', icon: 'pdf', title: '圖片合併為 PDF', desc: '多張照片或作品合成一份 PDF', keywords: '照片 作品集 掃描', status: R, module: 'image-to-pdf' },
-  { id: 'pdf-pages', cat: 'pdf', icon: 'rotate', title: 'PDF 旋轉與重新排序', desc: '頁面旋轉、拖曳排序', status: P, phase: 2 },
-  { id: 'pdf-number', cat: 'pdf', icon: 'hash', title: 'PDF 加頁碼／浮水印', desc: '頁碼、文字與 Logo 浮水印', status: P, phase: 2 },
+  { id: 'pdf-pages', cat: 'pdf', icon: 'rotate', title: 'PDF 頁面整理', desc: '看縮圖拖曳排序、旋轉、刪除頁面', keywords: '排序 旋轉 刪頁 順序', status: R, module: 'pdf-pages' },
+  { id: 'pdf-number', cat: 'pdf', icon: 'hash', title: 'PDF 加頁碼／浮水印', desc: '頁碼、中文文字或 Logo 浮水印，可批次', keywords: '頁碼 浮水印 logo', status: R, module: 'pdf-number' },
   { id: 'pdf-text', cat: 'pdf', icon: 'text', title: 'PDF 文字擷取與 OCR', desc: '文字型與掃描型 PDF', status: P, phase: 3 },
   // Office
   { id: 'pptx-compress', cat: 'office', icon: 'slides', title: 'PowerPoint 簡報壓縮', desc: '壓縮內嵌圖片，壓縮後仍可編輯', keywords: 'pptx ppt 簡報 投影片 縮小', status: R, module: 'pptx-compress' },
-  { id: 'excel-csv', cat: 'office', icon: 'table', title: 'Excel／CSV 轉檔', desc: 'Excel 與 CSV 互轉、編碼轉換', status: P, phase: 2 },
-  { id: 'wordcount', cat: 'text', icon: 'text', title: '中英文字數統計', desc: '字數、字元、段落統計', status: P, phase: 2 },
+  { id: 'excel-csv', cat: 'office', icon: 'table', title: 'Excel／CSV 轉檔', desc: '互轉、修正中文亂碼、貼上文字轉表格', keywords: 'excel csv xlsx 亂碼 big5 表格', status: R, module: 'excel-csv' },
+  { id: 'wordcount', cat: 'text', icon: 'text', title: '中英文字數統計', desc: '中文字、英文單字、段落，可設字數上限', keywords: '字數 自述 學習歷程 作文', status: R, module: 'wordcount' },
   // 網路
   { id: 'qrcode', cat: 'net', icon: 'qr', title: 'QR Code 製作與批次生成', desc: '網址、Wi-Fi、名片、Logo、CSV／Excel 批次', keywords: 'qr 條碼 wifi 網址 批次', status: R, module: 'qrcode' },
   { id: 'qr-scan', cat: 'net', icon: 'scan', title: 'QR Code 辨識／掃描', desc: '上傳圖片或用相機掃描', status: P, phase: 2 },
@@ -48,16 +48,16 @@ export const TOOLS = [
   { id: 'ocr', cat: 'text', icon: 'scan', title: 'OCR 文字辨識', desc: '繁中、英文、日文圖片轉文字', status: P, phase: 3 },
   { id: 'whisper', cat: 'text', icon: 'mic', title: '本機語音轉逐字稿', desc: '本機 Whisper 模型辨識影片／音訊', status: P, phase: 3 },
   // 教學與升學
-  { id: 'picker', cat: 'teach', icon: 'dice', title: '隨機抽籤／點名／分組', desc: '匯入名單、自訂每組人數', status: P, phase: 2 },
-  { id: 'timer', cat: 'teach', icon: 'clock', title: '課堂計時器', desc: '倒數、碼表、全螢幕', status: P, phase: 2 },
-  { id: 'idphoto', cat: 'teach', icon: 'user', title: '證件照工具', desc: '一吋、兩吋裁切與排版列印', status: P, phase: 2 },
-  { id: 'print-size', cat: 'teach', icon: 'ruler', title: '印刷尺寸與色彩換算', desc: 'A0–A4、DPI、RGB／HEX／CMYK', status: P, phase: 2 },
+  { id: 'picker', cat: 'teach', icon: 'dice', title: '隨機抽籤／點名／分組', desc: '匯入名單、不重複抽籤、自訂每組人數', keywords: '抽籤 點名 分組 隨機 座號', status: R, module: 'picker' },
+  { id: 'timer', cat: 'teach', icon: 'clock', title: '課堂計時器', desc: '倒數、碼表、全螢幕、日期天數計算', keywords: '計時 倒數 碼表 天數 日期', status: R, module: 'timer' },
+  { id: 'idphoto', cat: 'teach', icon: 'user', title: '證件照工具', desc: '一吋、兩吋裁切，指定 KB，4×6 排版列印', keywords: '大頭照 證件照 一吋 兩吋 備審', status: R, module: 'idphoto' },
+  { id: 'print-size', cat: 'teach', icon: 'ruler', title: '印刷尺寸與色彩換算', desc: 'A0–A6、公分英吋像素、DPI、色碼互轉', keywords: 'A4 A3 dpi 解析度 cmyk rgb hex 尺寸', status: R, module: 'print-size' },
   // 影音
   { id: 'video-compress', cat: 'media', icon: 'video', title: '影片壓縮與轉檔', desc: 'MP4 壓縮、格式轉換、裁切', status: P, phase: 3 },
   { id: 'gif', cat: 'media', icon: 'film', title: '影片轉 GIF', desc: 'GIF 製作與壓縮', status: P, phase: 3 },
   { id: 'audio', cat: 'media', icon: 'music', title: '擷取音訊／音訊轉檔', desc: 'MP3、WAV 等', status: P, phase: 3 },
   // 隱私
-  { id: 'mosaic', cat: 'privacy', icon: 'blur', title: '馬賽克與個資遮蔽', desc: '局部馬賽克、模糊、遮蔽', status: P, phase: 2 },
+  { id: 'mosaic', cat: 'privacy', icon: 'blur', title: '馬賽克與個資遮蔽', desc: '框選後馬賽克、模糊或色塊遮蔽', keywords: '馬賽克 模糊 遮蔽 個資 打碼', status: R, module: 'mosaic' },
 ];
 
 export const ICONS = {
