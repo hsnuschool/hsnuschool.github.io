@@ -10,7 +10,7 @@ const CONFIG = {
   DOMAIN: 'gs.hs.ntnu.edu.tw',   // 只允許這個網域的帳號
   DAILY_LIMIT: 20,               // 每人每天最多建立幾個（防濫用）
 };
-const RESERVED = ['css', 'js', 'vendor', 'tests', 't', 'index', 'index.html', 'readme', 'readme.md', '404', '404.html', 'links', 'links.json', 'admin', 'api', 'assets', 'about', 'apps-script', 'config', 'config.js', 'favicon.ico', 'robots.txt', 'license'];
+const RESERVED = ['css', 'js', 'vendor', 'tests', 't', 'index', 'index.html', 'readme', 'readme.md', '404', '404.html', 'links', 'links.json', 'admin', 'api', 'assets', 'about', 'apps-script', 'config', 'config.js', 'forms', 'map', 'favicon.ico', 'robots.txt', 'license'];
 const SHORTENERS = /(^|\.)(bit\.ly|tinyurl\.com|reurl\.cc|ppt\.cc|goo\.gl|t\.co|is\.gd|cutt\.ly|lihi\d?\.(cc|com)|rebrand\.ly|ow\.ly|shorturl\.at|s\.id)$/i;
 
 function doGet() {

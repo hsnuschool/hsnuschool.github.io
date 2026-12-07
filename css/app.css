@@ -268,3 +268,6 @@ mark { background: #ffe58a; color: #111; border-radius: 2px; padding: 0 1px; }
 
 .card .tag.school, .local-badge.school { background: var(--accent-soft); color: var(--accent-2); }
 :root[data-theme="dark"] .card .tag.school, :root[data-theme="dark"] .local-badge.school { color: var(--accent); }
+
+/* 附中數位服務導覽列（三個網站共用樣式） */
+.hsnu-family{background:#0f2236;color:#9fb8cc;font:12.5px/1 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}.hsnu-family .hf-in{max-width:1200px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:2px;height:34px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.hsnu-family .hf-in::-webkit-scrollbar{display:none}.hsnu-family .hf-label{margin-right:10px;letter-spacing:.06em}.hsnu-family a{color:#dbe8f3;text-decoration:none;padding:6px 10px;border-radius:6px}.hsnu-family a:hover{background:rgba(255,255,255,.08);color:#fff}.hsnu-family a[aria-current]{color:#fff;font-weight:700;box-shadow:inset 0 -2px 0 #8fc8f2;border-radius:0}@media(max-width:520px){.hsnu-family .hf-label{display:none}.hsnu-family .hf-in{padding:0 10px}}
