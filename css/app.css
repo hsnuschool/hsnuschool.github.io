@@ -454,3 +454,5 @@ label.check.sens { color: #a4520a; }
 .ro-d.on { background: #1f7fd1; color: #fff; font-weight: 700; }
 .ro-d.skip { background: #fde2e2; color: #c0392b; text-decoration: line-through; border-color: #e8a0a0; }
 .ro-d.extra { background: #2e9d5b; color: #fff; font-weight: 700; }
+.ro-zoom { display: block; text-align: center; overflow: auto; max-height: 80vh; -webkit-overflow-scrolling: touch; }
+.ro-zoom canvas { max-width: none !important; display: inline-block; touch-action: pan-x pan-y pinch-zoom; }
