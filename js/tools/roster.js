@@ -16,7 +16,7 @@ const SAMPLE = `座號\t姓名\t身分別\t備註
 
 export function render(root, t) {
   const s = {
-    sheets: [], kind: 'sign', weeks: 18, perPageWeeks: 6, perPageRows: 25, paper: 'a4p', start: '', title: '', course: '', teacher: '', term: '',
+    sheets: [], kind: 'sign', weeks: 18, perPageWeeks: 6, perPageRows: 25, paper: 'a4p', start: '', end: '', dateMode: 'blank', days: new Set(), skip: new Set(), extra: new Set(), title: '', course: '', teacher: '', term: '',
     blankCols: 6, blankHead: '', remarkW: 26, nameW: 24, font: 'sans', pi: 0, show: {},
   };
   root.append(toolHeader(t, { extra: '匯入班級名單（Excel 可多個分頁，一頁一班），產生 18 週簽到表或空白名條，自動分頁、簽名格夠大，最後留備註欄。特殊身分等欄位預設隱藏，不會印出；名單只在你的電腦上處理。' }));
@@ -59,18 +59,40 @@ export function render(root, t) {
   // ── 版面計算 ──
   const PAPER = { a4p: [210, 297], a4l: [297, 210], a3p: [297, 420], a3l: [420, 297], b4l: [364, 257] };
   function layout() {
-    const [pw, ph] = PAPER[s.paper], m = 10, headH = 20, colHeadH = s.kind === 'sign' && s.start ? 13 : 10;
+    const [pw, ph] = PAPER[s.paper], m = 10, headH = 20, colHeadH = s.kind === 'sign' && s.dateMode !== 'none' ? 13 : 10;
     const head = s.sheets[0]?.rows[0] || ['座號', '姓名'];
     const idCols = head.map((n, i) => ({ n, i })).filter(c => s.show[c.n]);
     const idW = idCols.map(c => (/姓名|名字/.test(c.n) ? s.nameW : /座號|號碼/.test(c.n) ? 12 : 20));
-    const nCols = s.kind === 'sign' ? s.weeks : s.blankCols;
+    const nCols = s.kind === 'sign' ? signCols().length : s.blankCols;
     const per = Math.max(1, Math.min(s.kind === 'sign' ? s.perPageWeeks : s.blankCols, nCols));
     const wAvail = pw - m * 2 - idW.reduce((a, b) => a + b, 0) - s.remarkW;
     const cellW = wAvail / per;
     const rowH = (ph - m * 2 - headH - colHeadH - 6) / s.perPageRows;
     return { pw, ph, m, headH, colHeadH, idCols, idW, nCols, per, cellW, rowH };
   }
-  const weekDate = k => { if (!s.start) return ''; const d = new Date(s.start + 'T00:00:00'); d.setDate(d.getDate() + 7 * k); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  // ── 日期 ──
+  const WD = '日一二三四五六';
+  const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const parse = v => new Date(v + 'T00:00:00');
+  function classDates() {
+    if (!s.start || !s.end) return [];
+    const a = parse(s.start), b = parse(s.end), out = [];
+    if (b < a || (b - a) / 864e5 > 400) return [];
+    for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) {
+      const k = key(d), on = s.days.has(d.getDay()) ? !s.skip.has(k) : s.extra.has(k);
+      if (on) out.push(new Date(d));
+    }
+    return out.slice(0, 80);
+  }
+  // 每欄的表頭：上面一行＋下面一行（日期）
+  function signCols() {
+    if (s.dateMode === 'calendar') {
+      const ds = classDates(); if (!ds.length) return [{ top: '第1週', bot: '' }];
+      const a = parse(s.start); a.setDate(a.getDate() - ((a.getDay() + 6) % 7)); // 起始週的星期一
+      return ds.map(d => ({ top: `第${Math.floor((d - a) / 6048e5) + 1}週`, bot: `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})` }));
+    }
+    return Array.from({ length: s.weeks }, (_, k) => ({ top: `第${k + 1}週`, bot: s.dateMode === 'blank' ? '　月　　日' : '' }));
+  }
   const blankHeads = () => { const custom = s.blankHead.split(/[,，、\s]+/).filter(Boolean); return Array.from({ length: s.blankCols }, (_, k) => custom[k] || ''); };
 
   function pagesFor(sheet) {
@@ -90,7 +112,8 @@ export function render(root, t) {
     const title = [cls, s.course, s.kind === 'sign' ? '簽到表' : '名條'].filter(Boolean).join('　');
     g.textAlign = 'center'; fitFont(g, title, X(L.pw - L.m * 2), X(6.4), X(3.5), 700, F); g.fillText(title, X(L.pw / 2), X(L.m + 5));
     g.font = `400 ${X(3.2)}px ${F}`; g.fillStyle = '#444';
-    const sub = [s.term, s.teacher ? `教師：${s.teacher}` : '', s.kind === 'sign' ? `第 ${c0 + 1}–${c1} 週` : ''].filter(Boolean).join('　');
+    const SC = s.kind === 'sign' ? signCols() : null;
+    const sub = [s.term, s.teacher ? `教師：${s.teacher}` : '', SC ? (s.dateMode === 'calendar' && SC[c0].bot ? `${SC[c0].bot.replace(/\(.\)/, '')}–${SC[c1 - 1].bot.replace(/\(.\)/, '')}` : `第 ${c0 + 1}–${c1} 週`) : ''].filter(Boolean).join('　');
     if (sub) g.fillText(sub, X(L.pw / 2), X(L.m + 12.5));
     g.textAlign = 'right'; g.fillText(`第 ${pno}／${total} 頁`, X(L.pw - L.m), X(L.m + 12.5));
     // 表格
@@ -103,13 +126,13 @@ export function render(root, t) {
     g.fillStyle = '#eef2f6'; g.fillRect(X(L.m), X(top), X(xs[xs.length - 1] - L.m), X(L.colHeadH));
     g.fillStyle = '#111'; g.textAlign = 'center';
     const heads = [...L.idCols.map(c => c.n)];
-    for (let k = c0; k < c1; k++) heads.push(s.kind === 'sign' ? `第${k + 1}週` : blankHeads()[k]);
+    for (let k = c0; k < c1; k++) heads.push(SC ? SC[k].top : blankHeads()[k]);
     heads.push('備註');
     heads.forEach((txt, i) => {
       const cx = X((xs[i] + xs[i + 1]) / 2), w = X(xs[i + 1] - xs[i] - 1);
       const isWeek = s.kind === 'sign' && i >= L.idCols.length && i < heads.length - 1;
       fitFont(g, txt, w, X(3.4), X(2.2), 700, F);
-      if (isWeek && s.start) { g.fillText(txt, cx, X(top + L.colHeadH * 0.36)); g.font = `400 ${X(2.6)}px ${F}`; g.fillStyle = '#555'; g.fillText(weekDate(c0 + i - L.idCols.length), cx, X(top + L.colHeadH * 0.74)); g.fillStyle = '#111'; }
+      if (isWeek && s.dateMode !== 'none') { g.fillText(txt, cx, X(top + L.colHeadH * 0.33)); const bot = SC[c0 + i - L.idCols.length].bot; fitFont(g, bot, w, X(2.9), X(1.8), 400, F); g.fillStyle = s.dateMode === 'blank' ? '#888' : '#333'; g.fillText(bot, cx, X(top + L.colHeadH * 0.73)); g.fillStyle = '#111'; }
       else g.fillText(txt, cx, X(top + L.colHeadH / 2));
     });
     // 學生列
@@ -153,10 +176,47 @@ export function render(root, t) {
 
   // ── 設定 ──
   const kindSel = select([['sign', '簽到表（第 1–N 週）'], ['blank', '空白名條（自訂欄位）']], s.kind, v => { s.kind = v; signBox.classList.toggle('hidden', v !== 'sign'); blankBox.classList.toggle('hidden', v !== 'blank'); schedule(); });
-  const signBox = h('div', { class: 'fields' },
-    field('週數', numberInput(s.weeks, { min: 1, max: 40 }, v => { if (v > 0) { s.weeks = v; schedule(); } })),
-    field('每頁週數', numberInput(s.perPageWeeks, { min: 1, max: 40 }, v => { if (v > 0) { s.perPageWeeks = v; schedule(); } })),
-    field('第 1 週日期（選填，自動每週加 7 天）', h('input', { type: 'date', oninput: e => { s.start = e.target.value; schedule(); } })));
+  const weeksF = field('週數', numberInput(s.weeks, { min: 1, max: 40 }, v => { if (v > 0) { s.weeks = v; schedule(); } }));
+  const signBox = h('div', {}, h('div', { class: 'fields' },
+    field('日期', select([['blank', '留空白讓老師手寫日期'], ['calendar', '用月曆選上課日期'], ['none', '不要日期']], s.dateMode, v => { s.dateMode = v; weeksF.classList.toggle('hidden', v === 'calendar'); calBox.classList.toggle('hidden', v !== 'calendar'); renderCal(); schedule(); })),
+    weeksF,
+    field('每頁欄數（週數）', numberInput(s.perPageWeeks, { min: 1, max: 40 }, v => { if (v > 0) { s.perPageWeeks = v; schedule(); } }))));
+  // 月曆
+  const calInfo = h('div', { class: 'muted', style: { fontSize: '.86rem', margin: '6px 0' } }), calGrid = h('div', { class: 'ro-cal' });
+  const dayBtns = h('div', { class: 'row', style: { gap: '4px' } }, [1, 2, 3, 4, 5, 6, 0].map(d => h('button', { class: 'chip', 'data-d': d, onclick: () => { s.days.has(d) ? s.days.delete(d) : s.days.add(d); renderCal(); schedule(); } }, '週' + WD[d])));
+  const calBox = h('div', { class: 'hidden', style: { marginTop: '8px' } },
+    h('div', { class: 'fields' },
+      field('開始日期', h('input', { type: 'date', oninput: e => { s.start = e.target.value; renderCal(); schedule(); } })),
+      field('結束日期', h('input', { type: 'date', oninput: e => { s.end = e.target.value; renderCal(); schedule(); } }))),
+    h('div', { class: 'field' }, h('span', {}, '每週上課日（可複選）'), dayBtns),
+    calInfo, calGrid);
+  signBox.append(calBox);
+  function renderCal() {
+    dayBtns.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', s.days.has(+b.dataset.d)));
+    calGrid.innerHTML = '';
+    if (s.dateMode !== 'calendar') return;
+    if (!s.start || !s.end || !s.days.size) { calInfo.textContent = '選好開始、結束日期和每週上課日，下面會出現月曆。'; if (!s.start || !s.end) return; }
+    const a = parse(s.start), b = parse(s.end);
+    if (b < a) { calInfo.textContent = '結束日期要在開始日期之後'; return; }
+    if ((b - a) / 864e5 > 400) { calInfo.textContent = '期間太長（最多約一年）'; return; }
+    if (s.days.size) { calInfo.innerHTML = ''; calInfo.append(h('b', {}, `共 ${classDates().length} 次上課`), '　點藍色日期可「跳過」（段考、放假、校外教學），再點一次恢復；點其他日子可加一次補課（綠色）。'); }
+    for (let m = new Date(a.getFullYear(), a.getMonth(), 1); m <= b; m.setMonth(m.getMonth() + 1)) {
+      const grid = h('div', { class: 'ro-days' }, [...'一二三四五六日'].map(x => h('i', {}, x)));
+      const first = new Date(m), pad = (first.getDay() + 6) % 7;
+      for (let i = 0; i < pad; i++) grid.append(h('span', {}));
+      for (const d = new Date(first); d.getMonth() === first.getMonth(); d.setDate(d.getDate() + 1)) {
+        const k = key(d), inRange = d >= a && d <= b, cls = s.days.has(d.getDay());
+        const st = !inRange ? 'out' : cls ? (s.skip.has(k) ? 'skip' : 'on') : (s.extra.has(k) ? 'extra' : '');
+        const btn = h('button', { class: 'ro-d ' + st, title: st === 'skip' ? '已跳過' : st === 'extra' ? '補課' : '', onclick: () => {
+          if (cls) s.skip.has(k) ? s.skip.delete(k) : s.skip.add(k); else s.extra.has(k) ? s.extra.delete(k) : s.extra.add(k);
+          renderCal(); schedule();
+        } }, String(d.getDate()));
+        if (!inRange) btn.disabled = true;
+        grid.append(btn);
+      }
+      calGrid.append(h('div', { class: 'ro-mon' }, h('div', { class: 'ro-mt' }, `${m.getFullYear()} 年 ${m.getMonth() + 1} 月`), grid));
+    }
+  }
   const blankBox = h('div', { class: 'fields hidden' },
     field('欄位數', numberInput(s.blankCols, { min: 1, max: 30 }, v => { if (v > 0) { s.blankCols = v; schedule(); } })),
     field('欄位標題（選填，用逗號分開）', h('input', { type: 'text', placeholder: '例如：作業1, 作業2, 小考, 報告', oninput: e => { s.blankHead = e.target.value; schedule(); } }), { wide: true }));
@@ -188,7 +248,7 @@ export function render(root, t) {
     if (!s.sheets.length) { toast('請先匯入名單'); return; }
     const L = layout();
     const sheets = s.sheets.map(sh => {
-      const idCols = L.idCols, cols = s.kind === 'sign' ? Array.from({ length: s.weeks }, (_, k) => `第${k + 1}週${s.start ? ' ' + weekDate(k) : ''}`) : blankHeads().map((x, k) => x || `欄${k + 1}`);
+      const idCols = L.idCols, cols = s.kind === 'sign' ? signCols().map(c => c.top + (s.dateMode === 'calendar' && c.bot ? ' ' + c.bot : '')) : blankHeads().map((x, k) => x || `欄${k + 1}`);
       return { name: (s.title || sh.name).slice(0, 31), rows: [[...idCols.map(c => c.n), ...cols, '備註'], ...sh.rows.slice(1).map(r => [...idCols.map(c => r[c.i]), ...cols.map(() => ''), ''])] };
     });
     await saveAsFile(() => makeXlsx(sheets), (s.kind === 'sign' ? '簽到表' : '名條') + '.xlsx');

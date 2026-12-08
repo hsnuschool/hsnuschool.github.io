@@ -444,3 +444,13 @@ mark { background: #ffe58a; color: #111; border-radius: 2px; padding: 0 1px; }
 .ec-layouts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .ec-dl { align-items: center; gap: 6px; padding: 10px 12px; background: var(--accent-soft); border-radius: 8px; margin-top: 10px; }
 label.check.sens { color: #a4520a; }
+.ro-cal { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.ro-mt { font-weight: 700; font-size: .9rem; margin-bottom: 4px; }
+.ro-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.ro-days i { font-style: normal; font-size: .72rem; color: var(--muted, #777); }
+.ro-d { border: 1px solid transparent; background: none; border-radius: 6px; padding: 4px 0; font-size: .82rem; cursor: pointer; color: inherit; }
+.ro-d:hover:not(:disabled) { border-color: #9ab; }
+.ro-d.out { opacity: .25; cursor: default; }
+.ro-d.on { background: #1f7fd1; color: #fff; font-weight: 700; }
+.ro-d.skip { background: #fde2e2; color: #c0392b; text-decoration: line-through; border-color: #e8a0a0; }
+.ro-d.extra { background: #2e9d5b; color: #fff; font-weight: 700; }
