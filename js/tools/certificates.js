@@ -3,6 +3,8 @@ import { h, toolHeader, field, select, segmented, numberInput, checkbox, toast, 
 import { decodeImage, makeCanvas, releaseCanvas } from '../core/image.js';
 import { createDataTable } from '../core/datatable.js';
 import { mm, pt, pagesToPdf, wrap, FONTS } from '../core/printsheet.js';
+import { makeCertDocx } from '../core/docx-cert.js';
+import { canvasToBlob } from '../core/image.js';
 
 const COLUMNS = [
   { key: '姓名', label: '姓名', aliases: ['名字', '學生', 'name'] },
@@ -50,7 +52,7 @@ const PRESETS = {
 };
 
 export function render(root, t) {
-  const s = { preset: 'award', paper: 'p', frame: 'classic', accent: '#a8792a', bg: null, bgName: '', els: [], sel: 0, pi: 0 };
+  const s = { preset: 'award', paper: 'p', frame: 'classic', accent: '#a8792a', bg: null, bgName: '', bgAlignOnly: true, bgInWord: true, els: [], sel: 0, pi: 0 };
   const loadPreset = k => { const p = PRESETS[k]; s.preset = k; s.paper = p.paper; s.frame = p.frame; s.els = p.els.map(e => ({ ...e })); s.sel = 0; };
   loadPreset('award');
 
@@ -75,9 +77,10 @@ export function render(root, t) {
     }
   }
   const boxes = [];
-  function drawPage(g, W, H, r, { guides = false } = {}) {
+  function drawPage(g, W, H, r, { guides = false, forPrint = false } = {}) {
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-    if (s.bg) { const k = Math.max(W / s.bg.width, H / s.bg.height); g.drawImage(s.bg.source, (W - s.bg.width * k) / 2, (H - s.bg.height * k) / 2, s.bg.width * k, s.bg.height * k); }
+    if (s.bg && forPrint && s.bgAlignOnly) { /* 已印好的獎狀紙：只印文字 */ }
+    else if (s.bg) { const k = Math.max(W / s.bg.width, H / s.bg.height); g.drawImage(s.bg.source, (W - s.bg.width * k) / 2, (H - s.bg.height * k) / 2, s.bg.width * k, s.bg.height * k); }
     else drawFrame(g, W, H);
     boxes.length = 0;
     s.els.forEach((el, i) => {
@@ -172,15 +175,39 @@ export function render(root, t) {
       field('外框', (frameSel = select([['classic', '傳統雙框'], ['modern', '簡約色帶'], ['none', '無']], s.frame, v => { s.frame = v; schedule(); }))),
       field('外框顏色', h('input', { type: 'color', value: s.accent, oninput: e => { s.accent = e.target.value; schedule(); } })),
       h('div', { class: 'field' }, h('span', {}, '自己的底圖（選填）'), h('div', { class: 'row', style: { gap: '6px' } }, h('button', { class: 'btn small', onclick: () => bgIn.click() }, '上傳底圖'), h('button', { class: 'btn small', onclick: () => { s.bg = null; bgInfo.textContent = '使用內建外框'; schedule(); } }, '移除'), bgIn), bgInfo)),
-    h('p', { class: 'muted', style: { fontSize: '.82rem' } }, '有學校印好的獎狀紙時：外框選「無」、不放底圖，調好文字位置後直接印在獎狀紙上（列印選「實際大小」）。也可以把空白獎狀掃描成圖片當底圖對位，印前再移除底圖。'),
+    h('div', { class: 'field' }, h('span', {}, ' '), checkbox('底圖只用來對位置（印好的獎狀紙：輸出時只印文字）', s.bgAlignOnly, v => { s.bgAlignOnly = v; }), checkbox('Word 檔附上底圖方便對位（列印前在 Word 刪除）', s.bgInWord, v => { s.bgInWord = v; })),
+    h('p', { class: 'muted', style: { fontSize: '.82rem' } }, '套印印好的獎狀紙：把空白獎狀拍照或掃描，按「上傳底圖」→ 在預覽上把文字拖到正確位置 → 下載 Word 或 PDF，直接放獎狀紙列印（選「實際大小」）。建議先用一般紙印一張疊在獎狀上透光檢查。'),
     h('h3', { style: { marginTop: '16px' } }, '文字（點選預覽上的文字可拖曳）'), editor,
-    h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: exportPdf }, '產生全部 PDF…')));
+    h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: exportPdf }, '產生全部 PDF…'), h('button', { class: 'btn', onclick: exportWord }, '下載 Word（每人一頁）…')),
+    h('p', { class: 'muted', style: { fontSize: '.82rem' } }, 'Word 檔中每段文字都在固定位置的無框表格裡，可以直接改字、拖曳微調；字型會用電腦上的標楷體、新細明體或微軟正黑體。'));
 
   async function exportPdf() {
     const rows = table.rows; if (!rows.length) { toast('請先匯入或輸入名單'); return; }
     const [pw, ph] = pageMm();
     toast('產生中…');
-    await saveAsFile(() => pagesToPdf(rows.map(r => ({ wMm: pw, hMm: ph, draw: (g, W, H) => drawPage(g, W, H, r) }))), `${PRESETS[s.preset].label.replace(/（.*/, '')}.pdf`);
+    await saveAsFile(() => pagesToPdf(rows.map(r => ({ wMm: pw, hMm: ph, draw: (g, W, H) => drawPage(g, W, H, r, { forPrint: true }) }))), `${PRESETS[s.preset].label.replace(/（.*/, '')}.pdf`);
+  }
+
+  async function exportWord() {
+    const rows = table.rows; if (!rows.length) { toast('請先匯入或輸入名單'); return; }
+    const [pw, ph] = pageMm(), one = mm(1);
+    await saveAsFile(async () => {
+      const pages = rows.map(r => {
+        const k = 0.05, c = makeCanvas(Math.max(10, mm(pw) * k), Math.max(10, mm(ph) * k)), g = c.getContext('2d'); g.scale(k, k);
+        drawPage(g, mm(pw), mm(ph), r); releaseCanvas(c);
+        return { items: s.els.map((el, i) => { const b = boxes[i]; const text = fill(el.text, r);
+          if (el.vertical) { const wB = b.w / one + 2; return { ...el, text, wMmBox: wB, hMmBox: el.h + 2, leftMm: el.x - wB + 1, y: el.y }; }
+          return { ...el, text, wMmBox: el.w, hMmBox: b.h / one, leftMm: b.x / one, y: el.y };
+        }) };
+      });
+      let bgJpg = null;
+      if (s.bg && s.bgInWord) {
+        const W = Math.round(pw / 25.4 * 150), H = Math.round(ph / 25.4 * 150), c = makeCanvas(W, H), g = c.getContext('2d');
+        const kk = Math.max(W / s.bg.width, H / s.bg.height); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(s.bg.source, (W - s.bg.width * kk) / 2, (H - s.bg.height * kk) / 2, s.bg.width * kk, s.bg.height * kk);
+        bgJpg = new Uint8Array(await (await canvasToBlob(c, 'image/jpeg', 0.85)).arrayBuffer()); releaseCanvas(c);
+      }
+      return makeCertDocx(pages, { wMm: pw, hMm: ph, bg: bgJpg });
+    }, `${PRESETS[s.preset].label.replace(/（.*/, '')}.docx`);
   }
 
   root.append(h('div', { class: 'panel' }, h('h3', { style: { marginTop: 0 } }, '1. 名單'), table.el));
