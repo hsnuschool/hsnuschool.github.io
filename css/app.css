@@ -456,3 +456,11 @@ label.check.sens { color: #a4520a; }
 .ro-d.extra { background: #2e9d5b; color: #fff; font-weight: 700; }
 .ro-zoom { display: block; text-align: center; overflow: auto; max-height: 80vh; -webkit-overflow-scrolling: touch; }
 .ro-zoom canvas { max-width: none !important; display: inline-block; touch-action: pan-x pan-y pinch-zoom; }
+.cl-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
+.cl-area { border: 1px solid var(--line, #d9e2e9); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; background: #fff; }
+.cl-area.cl-rest { grid-column: 1 / -1; background: #fffaf0; }
+.cl-ah { display: flex; justify-content: space-between; align-items: baseline; font-size: .92rem; }
+.cl-slot { width: 100%; padding: 5px 6px; border-radius: 6px; border: 1px solid #c9d4de; font-size: .9rem; }
+.cl-slot.empty { border-style: dashed; color: #888; }
+.cl-draw { background: #f3f8fd; border: 1px solid #cfe2f3; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+.cl-draw ol { columns: 4 120px; margin: 6px 0 0; padding-left: 1.6em; font-size: .9rem; }

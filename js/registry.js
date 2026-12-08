@@ -56,6 +56,7 @@ export const TOOLS = [
   { id: 'idphoto', cat: 'teach', icon: 'user', title: '證件照工具', desc: '一吋、兩吋裁切，指定 KB，4×6 排版列印', keywords: '大頭照 證件照 一吋 兩吋 備審', status: R, module: 'idphoto' },
   { id: 'exhibit-cards', cat: 'teach', icon: 'card', title: '展覽作品卡批次產生', desc: '匯入名單，作品名稱、媒材、尺寸、年份、創作理念，選版型列印', keywords: '作品卡 展覽 班展 成果展 作品說明 標籤 名牌 列印 excel', status: R, module: 'exhibit-cards' },
   { id: 'meeting-sign', cat: 'teach', icon: 'card', title: '研習簽到表', desc: '研習、會議、活動簽到；欄位可自選，人數不限自動分頁；PDF、Excel', keywords: '會議簽到 研習簽到 活動簽到 簽名 簽到簿 行政', status: R, module: 'roster' },
+  { id: 'cleaning', cat: 'teach', icon: 'table', title: '掃地工作分配表', desc: '匯入名單、設定掃區人數，隨機分配或抽籤後手動調整', keywords: '掃地 打掃 掃區 外掃 內掃 值日 分配 衛生股長 抽籤', status: R, module: 'cleaning' },
   { id: 'roster', cat: 'teach', icon: 'card', title: '名條／簽到表', desc: '18 週上課簽到表、會議簽到表、空白名條；可匯入多班 Excel，隱藏敏感欄位', keywords: '會議簽到 研習簽到 活動簽到 名條 簽到 簽到表 點名 名單 18週 學期 班級 excel 簽名', status: R, module: 'roster' },
   { id: 'grades', cat: 'teach', icon: 'chart', title: '成績小幫手', desc: '貼上 Excel 成績：加權平均、排名、等第、統計、分布圖', keywords: '成績 分數 加權 平均 排名 等第 統計 分布 excel 學期成績', status: R, module: 'grades' },
   { id: 'certificates', cat: 'teach', icon: 'award', title: '獎狀／證書批次產生', desc: '範本或自己的底圖，名單一次產生每人一頁 PDF，可直書', keywords: '獎狀 證書 感謝狀 研習證明 套印 合併列印 名單 excel', status: R, module: 'certificates' },
