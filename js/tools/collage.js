@@ -6,6 +6,7 @@ import { createBatch } from '../core/batch.js';
 import { decodeImage, makeCanvas, canvasToBlob, releaseCanvas, IMAGE_ACCEPT } from '../core/image.js';
 import { getPDFLib } from '../core/loader.js';
 import * as LY from '../core/layouts.js';
+import { createCropper } from '../core/cropper.js';
 
 const FONTS = {
   sans: '"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC",sans-serif',
@@ -130,10 +131,25 @@ export function render(root, t) {
     interactTip.textContent = v === 'adjust' ? '點選一張圖片，在格子裡拖曳移動畫面、用滑桿（或滑鼠滾輪）縮放，決定要裁掉哪裡。' : '按住一張圖片拖到另一張的位置，兩張就會交換。';
     rr();
   });
+  // 最後裁切：在完成的版面上自由框選要輸出的範圍
+  let cropOn = false, cropSrc = null, cropKey = '', cropRect = null;
+  const cropper = createCropper({ onChange: r => { if (r && cropOn) { cropRect = r; cropInfo.textContent = `裁切後 ${r.w} × ${r.h} px`; } } });
+  cropper.el.classList.add('hidden');
+  const cropInfo = h('span', { class: 'muted', style: { fontSize: '.82rem' } });
+  const cropAspect = select([['', '自由比例'], ['1.3333', '4:3'], ['1.7778', '16:9'], ['1', '1:1'], ['0.8', '4:5'], ['0.5625', '9:16'], ['1.4142', 'A4 橫'], ['0.7071', 'A4 直']], '', v => { cropper.setAspect(v ? Number(v) : null); });
+  const cropOpts = h('div', { class: 'row hidden', style: { marginTop: '8px' } }, h('span', { class: 'muted', style: { fontSize: '.85rem' } }, '比例'), cropAspect,
+    h('button', { class: 'btn small', onclick: () => { cropper.setAspect(cropAspect.value ? Number(cropAspect.value) : null); } }, '重設範圍'), cropInfo);
+  const cropCheck = checkbox('最後自由裁切（拖曳框選要輸出的範圍）', false, v => {
+    cropOn = v; cropKey = ''; cropRect = null; cropInfo.textContent = '';
+    cropOpts.classList.toggle('hidden', !v); cropper.el.classList.toggle('hidden', !v); pvBox.classList.toggle('hidden', v);
+    interactSeg.style.visibility = v ? 'hidden' : ''; interactTip.classList.toggle('hidden', v); adjustBar.classList.toggle('hidden', v || s.interact !== 'adjust');
+    rr();
+  });
+  const cropRow = h('div', { style: { marginTop: '10px' } }, cropCheck, cropOpts);
   const pvBox = h('div', { class: 'collage-stage' }, pvEmpty, pv);
   const previewPanel = h('div', { class: 'panel collage-pv' },
     h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '10px' } }, h('h3', { style: { margin: 0 } }, '即時預覽'), interactSeg),
-    pvBox, adjustBar, pager, pvInfo, interactTip);
+    pvBox, cropper.el, adjustBar, cropRow, pager, pvInfo, interactTip);
 
   function syncFields() {
     const m = s.mode, single = ['justified', 'masonry', 'grid', 'feature'].includes(m), cropModes = ['grid', 'feature', 'sheet'].includes(m);
@@ -146,6 +162,9 @@ export function render(root, t) {
     if (m === 'portfolio') layoutFields.append(pfRow, pfFootRow);
     if (m === 'long') layoutFields.append(dirRow);
     modeHelp.textContent = HELP[m];
+    const canCrop = !['sheet', 'portfolio'].includes(m);
+    cropRow.classList.toggle('hidden', !canCrop);
+    if (!canCrop && cropOn) cropCheck.querySelector('input').click();
     styleBox.classList.toggle('hidden', m === 'long');
     interactSeg.classList.toggle('hidden', !cropModes);
     if (!cropModes && s.interact !== 'swap') interactSeg.querySelector('button').click();
@@ -289,6 +308,18 @@ export function render(root, t) {
       const boxW = Math.max(200, pvBox.clientWidth - 22), maxH = Math.max(320, window.innerHeight * 0.66);
       pvScale = Math.min(boxW / L.W, maxH / L.H, 1);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (cropOn && !['sheet', 'portfolio'].includes(s.mode)) {
+        const sc = Math.min(1, 1400 / Math.max(L.W, L.H));
+        const cc = await paintPage(L, i => ths[i], sc);
+        if (cropSrc) releaseCanvas(cropSrc);
+        cropSrc = cc;
+        const key = Math.round(L.W) + 'x' + Math.round(L.H), keep = key === cropKey ? cropRect : null;
+        cropper.setImage({ source: cc, width: L.W, height: L.H });
+        if (keep) cropper.setRect(keep);
+        cropKey = key;
+        pvInfo.textContent = `${order.length} 張圖片・版面 ${Math.round(L.W)} × ${Math.round(L.H)} px，拖曳白框選擇要保留的範圍`;
+        return;
+      }
       const c = await paintPage(L, i => ths[i], pvScale * dpr);
       pv.width = c.width; pv.height = c.height; pv.style.width = Math.round(L.W * pvScale) + 'px'; pv.style.height = Math.round(L.H * pvScale) + 'px';
       const g = pv.getContext('2d'); g.drawImage(c, 0, 0); releaseCanvas(c);
@@ -369,8 +400,14 @@ export function render(root, t) {
       if (layouts[0].plain && (layouts[0].H > 32000 || layouts[0].W > 32000)) throw new Error('拼接後太長（超過 32000 像素），請減少圖片數量');
       const full = async i => { const im = await decodeImage(files[i]); ctx.itemProgress(i, 1); return im; };
       if (!['sheet', 'portfolio'].includes(s.mode)) {
-        const c = await paintPage(layouts[0], full);
+        let c = await paintPage(layouts[0], full);
         ctx.progress(0.9);
+        const r = cropOn && cropper.getRect();
+        if (r && r.w > 0 && r.h > 0) {
+          const k = c.width / layouts[0].W, cc = makeCanvas(Math.round(r.w * k), Math.round(r.h * k));
+          cc.getContext('2d').drawImage(c, r.x * k, r.y * k, r.w * k, r.h * k, 0, 0, cc.width, cc.height);
+          releaseCanvas(c); c = cc;
+        }
         const blob = await canvasToBlob(c, 'image/jpeg', 0.93); releaseCanvas(c);
         return [{ name: base + '.jpg', blob }];
       }
