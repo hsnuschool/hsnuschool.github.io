@@ -30,7 +30,7 @@ const SIZES = {
 const LAYOUTS = [['museum', '美術館（靠左）'], ['classic', '經典置中'], ['band', '色帶標題'], ['label', '簡潔標籤（不含理念）']];
 
 export function render(root, t) {
-  const s = { layout: 'museum', size: 'a6', cw: 120, ch: 80, landscape: true, font: 'sans', accent: '#1f5f99', scale: 100, border: true,
+  const s = { lineLen: 35, qrScale: 70, layout: 'museum', size: 'a6', cw: 120, ch: 80, landscape: true, font: 'sans', accent: '#1f5f99', scale: 100, border: true,
     show: { cls: true, medium: true, size: true, year: true }, stMode: 'auto', quote: true, paper: 'a4', marks: true, gap: 4, perPage: 'sheet', pi: 0 };
 
   root.append(toolHeader(t, { extra: '班展、成果展用的作品說明卡：匯入 Excel 名單（作者、作品名稱、媒材、尺寸、創作年份、創作理念），選版型與尺寸，一次產生可列印的 PDF。' }));
@@ -62,7 +62,7 @@ export function render(root, t) {
     let qrC = null, qrS = 0;
     if (mode === 'qr' || mode === 'both') {
       const url = textToPageUrl(composeArtwork({ artTitle: r.title, artClass: r.cls, artName: r.name, artMedium: r.medium, artSize: r.size, artYear: r.year, artStatement: r.statement }));
-      const q = encodeQR(url, { ecl: 'L' }); qrS = qrOnly ? Math.min(base * 0.5, W * 0.4, H * 0.6) : Math.min(base * 0.3, W * 0.28);
+      const q = encodeQR(url, { ecl: 'L' }); qrS = (qrOnly ? Math.min(base * 0.5, W * 0.4, H * 0.6) : Math.min(base * 0.3, W * 0.28)) * s.qrScale / 100;
       qrC = { q, size: qrS };
     }
     const drawQR = (qx, qy) => {
@@ -97,7 +97,7 @@ export function render(root, t) {
       titleBlock(ink, innerW - (qrC && (s.layout === 'label' || qrOnly) ? qrS + pad * 0.5 : 0));
       if (who) { fitFont(g, who, innerW - (qrC && (s.layout === 'label' || qrOnly) && s.layout !== 'band' ? qrS + pad * 0.5 : 0), titleSize * 0.55, base * 0.03, 500, F); g.fillStyle = ink; g.fillText(who, tx, yy); yy += titleSize * 0.55 * 1.55; }
       if (info) { fitFont(g, info, innerW - (qrC && (s.layout === 'label' || qrOnly) ? qrS + pad * 0.5 : 0), titleSize * 0.45, base * 0.03, 400, F); g.fillStyle = sub; g.fillText(info, tx, yy); yy += titleSize * 0.45 * 1.6; }
-      if (statement) { yy += base * 0.02; g.fillStyle = s.accent; const lw = base * 0.12, lh = Math.max(3, base * 0.006); g.fillRect(center ? W / 2 - lw / 2 : pad, yy, lw, lh); yy += lh + base * 0.045; }
+      if (statement) { yy += base * 0.02; g.fillStyle = s.accent; const lw = center ? innerW * s.lineLen / 100 : base * 0.12 * s.lineLen / 35, lh = Math.max(3, base * 0.006); g.fillRect(center ? W / 2 - lw / 2 : pad, yy, Math.min(lw, innerW), lh); yy += lh + base * 0.045; }
     }
     if (statement) {
       const maxW = innerW - (qrC ? qrS + pad * 0.6 : 0), bottom = H - pad;
@@ -177,12 +177,14 @@ export function render(root, t) {
       h('div', { class: 'field' }, h('span', {}, '方向'), segmented([['l', '橫式'], ['p', '直式']], 'l', v => { s.landscape = v === 'l'; schedule(); })),
       field('字型', select([['sans', '黑體'], ['serif', '明體'], ['kai', '楷體']], s.font, v => { s.font = v; schedule(); })),
       h('div', { class: 'field' }, h('span', {}, '字級'), rangeInput(s.scale, 70, 140, 5, v => { s.scale = v; schedule(); }, v => v + '%')),
+      h('div', { class: 'field' }, h('span', {}, 'QR Code 大小'), rangeInput(s.qrScale, 40, 130, 5, v => { s.qrScale = v; schedule(); }, v => v + '%')),
+      h('div', { class: 'field' }, h('span', {}, '分隔線長度'), rangeInput(s.lineLen, 10, 100, 5, v => { s.lineLen = v; schedule(); }, v => v + '%')),
       field('強調色', h('input', { type: 'color', value: s.accent, oninput: e => { s.accent = e.target.value; schedule(); } })),
       h('div', { class: 'field' }, h('span', {}, ' '), checkbox('細外框', s.border, v => { s.border = v; schedule(); }), checkbox('作品名稱加《》', s.quote, v => { s.quote = v; schedule(); }))),
     h('div', { class: 'field', style: { marginTop: '6px' } }, h('span', {}, '顯示欄位'), showBox),
     h('div', { class: 'field', style: { marginTop: '6px' } }, h('span', {}, '創作理念'),
       select([['auto', '自動：放得下就印出，太長就改放 QR Code'], ['text', '全部印出文字'], ['qr', '全部只放 QR Code（掃描閱讀）'], ['both', '全部印出文字＋QR Code'], ['row', '每張自己選（名單「理念顯示」欄）'], ['none', '不顯示']], s.stMode, v => { s.stMode = v; schedule(); }),
-      h('small', { class: 'muted' }, 'QR Code 掃描後會開啟手機頁面，顯示作品名稱、作者、媒材與完整創作理念，不需要網路空間。理念越長 QR Code 越密，建議用 A6 以上的卡片，印好先用手機試掃。')),
+      h('small', { class: 'muted' }, 'QR Code 掃描後會開啟手機頁面，顯示作品名稱、作者、媒材與完整創作理念，不需要網路空間。理念越長 QR Code 越密；QR 調小時請印好先用手機試掃，掃不到就調大一點。')),
     h('h3', { style: { marginTop: '18px' } }, '列印'),
     h('div', { class: 'fields' },
       field('排版', select([['sheet', '多張排在一張紙上'], ['single', '一張卡一頁（送印刷店）']], s.perPage, v => { s.perPage = v; schedule(); })),

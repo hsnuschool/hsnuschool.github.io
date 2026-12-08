@@ -10,15 +10,15 @@ const SCHEMES = {
   plus: { label: 'A+／A／A-／B+…', cuts: [[95, 'A+'], [87, 'A'], [80, 'A-'], [77, 'B+'], [73, 'B'], [70, 'B-'], [67, 'C+'], [63, 'C'], [60, 'C-'], [0, 'F']] },
   pass: { label: '及格／不及格', cuts: [[60, '及格'], [0, '不及格']] },
 };
-const SAMPLE = `座號\t姓名\t平時成績\t期中考\t期末考\t作品
-1\t王小明\t88\t76\t82\t90
-2\t林小華\t92\t85\t88\t95
-3\t陳怡君\t75\t58\t66\t80
-4\t張家豪\t60\t45\t\t70
-5\t李佳穎\t95\t91\t94\t88
-6\t黃冠宇\t70\t66\t72\t75
-7\t吳欣怡\t83\t79\t81\t92
-8\t蔡承恩\t55\t40\t52\t60`;
+const SAMPLE = `座號\t姓名\t作業1\t作業2\t作業3\t作業4\t作業5\t期中考\t期末考
+1\t王小明\t88\t92\t\t85\t90\t76\t82
+2\t林小華\t92\t95\t90\t60\t94\t85\t88
+3\t陳怡君\t75\t70\t68\t80\t\t58\t66
+4\t張家豪\t60\t\t55\t\t70\t45\t
+5\t李佳穎\t95\t98\t92\t96\t90\t91\t94
+6\t黃冠宇\t70\t72\t65\t40\t75\t66\t72
+7\t吳欣怡\t83\t85\t88\t79\t90\t79\t81
+8\t蔡承恩\t55\t60\t\t50\t62\t40\t52`;
 
 const num = v => { const t = String(v ?? '').trim(); if (t === '' || !/^-?\d+(\.\d+)?$/.test(t)) return null; return parseFloat(t); };
 function stats(arr) {
@@ -30,7 +30,7 @@ function stats(arr) {
 }
 
 export function render(root, t) {
-  const s = { head: [], rows: [], cols: [], blank: 'zero', dec: 1, scheme: 'abcde', pass: 60, sort: 'orig', chartCol: 'avg' };
+  const s = { head: [], rows: [], cols: [], groups: { A: { name: '平時成績', w: 0, drop: 0 }, B: { name: '小考', w: 0, drop: 0 } }, blank: 'zero', dec: 1, scheme: 'abcde', pass: 60, sort: 'orig', chartCol: 'avg' };
   root.append(toolHeader(t, { extra: '從 Excel 複製成績貼上（或匯入檔案），設定各項目的比例，自動算出加權平均、排名、等第與統計，並畫出成績分布圖。成績只在你的電腦上計算，不會上傳。' }));
 
   // ── 輸入 ──
@@ -46,12 +46,24 @@ export function render(root, t) {
     s.cols = s.head.map((name, i) => {
       const vals = s.rows.map(r => r[i]).filter(v => v !== ''), nums = vals.filter(v => num(v) != null);
       const isScore = vals.length > 0 && nums.length / vals.length >= 0.8 && !/座號|學號|號碼|編號|^no$|班級|年級/i.test(name);
-      return { i, name, score: isScore, use: isScore, w: 0 };
+      return { i, name, score: isScore, use: isScore, w: 0, group: '' };
     });
-    const used = s.cols.filter(c => c.use); used.forEach(c => { c.w = Math.round(100 / used.length * 10) / 10; });
+    // 名稱像「作業1、作業2…」「第1次小考」的欄位自動歸成群組 A（多次成績取平均）
+    const seriesKey = n => (/\d+\s*$/.test(n) || /第.+次/.test(n) ? n.replace(/第?\s*[\d一二三四五六七八九十]+\s*次?|\d+\s*$/g, '').trim() : null);
+    const keys = {}; s.cols.filter(c => c.score).forEach(c => { const k = seriesKey(c.name); if (k != null) (keys[k] ||= []).push(c); });
+    const best = Object.entries(keys).sort((a, b) => b[1].length - a[1].length)[0];
+    if (best && best[1].length >= 3) { best[1].forEach(c => { c.group = 'A'; }); s.groups.A.name = (best[0] || '平時') + '（平均）'; }
+    equalWeights();
     paste.value = ''; renderWeights(); compute();
-    toast(`已讀入 ${s.rows.length} 位學生、${used.length} 個成績項目`);
+    toast(`已讀入 ${s.rows.length} 位學生、${s.cols.filter(c => c.score).length} 個成績項目` + (s.cols.some(c => c.group) ? `；${s.cols.filter(c => c.group).map(c => c.name).join("、")} 已自動歸成「${s.groups.A.name}」` : ""));
   }
+
+  function parts() { // 參與加權的項目：獨立欄位＋有成員的群組
+    const out = s.cols.filter(c => c.use && !c.group).map(c => ({ kind: 'col', c, get w() { return c.w; }, set w(v) { c.w = v; } }));
+    for (const k of ['A', 'B']) if (s.cols.some(c => c.use && c.group === k)) out.push({ kind: 'group', k, g: s.groups[k], get w() { return s.groups[k].w; }, set w(v) { s.groups[k].w = v; } });
+    return out;
+  }
+  function equalWeights() { const ps = parts(); ps.forEach(p => { p.w = Math.round(100 / ps.length * 10) / 10; }); }
 
   // ── 比例設定 ──
   const weightsBox = h('div', { class: 'gr-weights' });
@@ -60,27 +72,58 @@ export function render(root, t) {
     weightsBox.innerHTML = '';
     const scoreCols = s.cols.filter(c => c.score);
     if (!scoreCols.length) { weightsBox.append(h('p', { class: 'muted' }, '貼上成績後，這裡會列出各個成績項目，可以設定比例。')); return; }
+    const gName = k => s.groups[k].name || `群組 ${k}`;
     for (const c of scoreCols) {
+      const wIn = numberInput(c.w, { min: 0, max: 100, step: 0.5, style: { width: '76px' } }, v => { c.w = Number.isFinite(v) ? v : 0; compute(); });
       weightsBox.append(h('div', { class: 'gr-w' },
         checkbox(c.name, c.use, v => { c.use = v; renderWeights(); compute(); }),
-        h('span', { class: 'row', style: { gap: '4px', flexWrap: 'nowrap' } }, numberInput(c.w, { min: 0, max: 100, step: 0.5, disabled: !c.use, style: { width: '80px' } }, v => { c.w = Number.isFinite(v) ? v : 0; compute(); }), '%')));
+        h('span', { class: 'row', style: { gap: '6px', flexWrap: 'nowrap' } },
+          select([['', '獨立計分'], ['A', '併入 ' + gName('A')], ['B', '併入 ' + gName('B')]], c.group, v => { c.group = v; renderWeights(); compute(); }),
+          c.group ? h('small', { class: 'muted', style: { width: '96px' } }, '（群組平均）') : h('span', { class: 'row', style: { gap: '2px', flexWrap: 'nowrap' } }, wIn, '%'))));
+    }
+    for (const k of ['A', 'B']) {
+      const g = s.groups[k], members = s.cols.filter(c => c.use && c.group === k);
+      if (!members.length) continue;
+      weightsBox.append(h('div', { class: 'gr-group' },
+        h('div', { class: 'row', style: { gap: '6px', flexWrap: 'nowrap' } },
+          h('input', { type: 'text', value: g.name, style: { flex: 1, minWidth: '90px' }, oninput: e => { g.name = e.target.value; compute(); } }),
+          numberInput(g.w, { min: 0, max: 100, step: 0.5, style: { width: '76px' } }, v => { g.w = Number.isFinite(v) ? v : 0; compute(); }), '%'),
+        h('div', { class: 'row', style: { gap: '6px', marginTop: '6px' } },
+          h('small', {}, `${members.length} 次成績取平均，扣掉最低`),
+          select([0, 1, 2, 3, 4, 5].map(n => [n, n ? `${n} 個` : '不扣']), g.drop, v => { g.drop = +v; compute(); }),
+          h('small', { class: 'muted' }, '（空白／請假會先被扣掉）'))));
     }
     weightsBox.append(h('div', { class: 'row', style: { marginTop: '6px' } },
-      h('button', { class: 'btn small', onclick: () => { const u = s.cols.filter(c => c.use); u.forEach(c => { c.w = Math.round(100 / u.length * 10) / 10; }); renderWeights(); compute(); } }, '平均分配'), wSum));
+      h('button', { class: 'btn small', onclick: () => { equalWeights(); renderWeights(); compute(); } }, '平均分配比例'),
+      h('button', { class: 'btn small', onclick: () => { s.cols.filter(c => c.score && c.use).forEach(c => { c.group = 'A'; }); s.groups.A.name = '學期平均'; equalWeights(); renderWeights(); compute(); } }, '全部一起平均（不加權）'),
+      wSum));
   }
 
   // ── 計算 ──
   let result = [];
   function compute() {
-    const use = s.cols.filter(c => c.use && c.w > 0), tw = use.reduce((a, c) => a + c.w, 0);
-    wSum.textContent = use.length ? `比例合計 ${Math.round(tw * 10) / 10}%` + (Math.abs(tw - 100) > 0.01 ? '（不是 100% 也可以，會自動換算）' : '') : '';
+    const ps = parts().filter(p => p.w > 0), tw = ps.reduce((a, p) => a + p.w, 0);
+    wSum.textContent = ps.length ? `比例合計 ${Math.round(tw * 10) / 10}%` + (Math.abs(tw - 100) > 0.01 ? '（不是 100% 也可以，會自動換算）' : '') : '';
     const cuts = SCHEMES[s.scheme].cuts;
     result = s.rows.map((r, idx) => {
-      let sum = 0, wsum = 0, missing = 0;
-      for (const c of use) { const v = num(r[c.i]); if (v == null) { missing++; if (s.blank === 'zero') wsum += c.w; continue; } sum += v * c.w; wsum += c.w; }
-      const avg = wsum ? sum / wsum : null;
-      const rounded = avg == null ? null : Math.round(avg * 10 ** s.dec) / 10 ** s.dec;
-      return { idx, r, avg: rounded, raw: avg, missing, grade: rounded == null ? '' : (cuts.find(([th]) => rounded >= th) || cuts[cuts.length - 1])[1] };
+      let sum = 0, wsum = 0; const dropped = new Set(), gavg = {};
+      for (const p of ps) {
+        let v;
+        if (p.kind === 'col') { v = num(r[p.c.i]); if (v == null && s.blank === 'zero') v = 0; }
+        else {
+          const mem = s.cols.filter(c => c.use && c.group === p.k).map(c => ({ c, v: num(r[c.i]) }));
+          mem.sort((a, b) => (a.v == null ? -Infinity : a.v) - (b.v == null ? -Infinity : b.v)); // 空白排最前（先被扣）
+          const n = Math.min(p.g.drop, Math.max(0, mem.length - 1));
+          mem.slice(0, n).forEach(m => dropped.add(m.c.i));
+          const keep = mem.slice(n).map(m => (m.v == null ? (s.blank === 'zero' ? 0 : null) : m.v)).filter(x => x != null);
+          v = keep.length ? keep.reduce((a, b) => a + b, 0) / keep.length : null;
+          gavg[p.k] = v == null ? null : Math.round(v * 10 ** s.dec) / 10 ** s.dec;
+        }
+        if (v == null) continue;
+        sum += v * p.w; wsum += p.w;
+      }
+      const avg = wsum ? sum / wsum : null, rounded = avg == null ? null : Math.round(avg * 10 ** s.dec) / 10 ** s.dec;
+      return { idx, r, avg: rounded, raw: avg, dropped, gavg, grade: rounded == null ? '' : (cuts.find(([th]) => rounded >= th) || cuts[cuts.length - 1])[1] };
     });
     const ordered = result.filter(x => x.raw != null).sort((a, b) => b.raw - a.raw);
     ordered.forEach((x, k) => { x.rank = k > 0 && Math.abs(x.raw - ordered[k - 1].raw) < 1e-9 ? ordered[k - 1].rank : k + 1; });
@@ -90,16 +133,19 @@ export function render(root, t) {
   // ── 結果表 ──
   const tableBox = h('div', { class: 'dt-wrap', style: { maxHeight: '520px' } });
   const idCols = () => s.cols.filter(c => !c.score);
+  const activeGroups = () => ['A', 'B'].filter(k => s.cols.some(c => c.use && c.group === k));
   function renderTable() {
     tableBox.innerHTML = '';
     if (!s.rows.length) { tableBox.append(h('p', { class: 'muted', style: { padding: '16px', textAlign: 'center' } }, '尚未輸入成績')); return; }
     const list = result.slice();
     if (s.sort === 'rank') list.sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9));
-    const shown = [...idCols(), ...s.cols.filter(c => c.score)];
+    const shown = [...idCols(), ...s.cols.filter(c => c.score)], gk = activeGroups();
+    const head = c => c.name + (!c.score ? '' : !c.use ? '（不計）' : c.group ? '' : `（${c.w}%）`);
     tableBox.append(h('table', { class: 'dt-table gr-table' },
-      h('thead', {}, h('tr', {}, shown.map(c => h('th', {}, c.name + (c.use ? `（${c.w}%）` : ''))), h('th', {}, '加權平均'), h('th', {}, '排名'), h('th', {}, '等第'))),
+      h('thead', {}, h('tr', {}, shown.map(c => h('th', {}, head(c))), gk.map(k => h('th', {}, `${s.groups[k].name}（${s.groups[k].w}%）`)), h('th', {}, '加權平均'), h('th', {}, '排名'), h('th', {}, '等第'))),
       h('tbody', {}, list.map(x => h('tr', { class: x.avg != null && x.avg < s.pass ? 'gr-fail' : '' },
-        shown.map(c => h('td', { class: c.score ? 'num' : '' }, x.r[c.i] === '' && c.use ? h('span', { class: 'gr-miss' }, s.blank === 'zero' ? '缺(0)' : '缺') : x.r[c.i])),
+        shown.map(c => h('td', { class: (c.score ? 'num' : '') + (x.dropped.has(c.i) ? ' gr-drop' : ''), title: x.dropped.has(c.i) ? '已扣除（最低或空白）' : '' }, x.r[c.i] === '' && c.use ? h('span', { class: 'gr-miss' }, x.dropped.has(c.i) ? '缺' : s.blank === 'zero' ? '缺(0)' : '缺') : x.r[c.i])),
+        gk.map(k => h('td', { class: 'num' }, x.gavg[k] ?? '—')),
         h('td', { class: 'num b' }, x.avg ?? '—'), h('td', { class: 'num' }, x.rank ?? '—'), h('td', { class: 'b' }, x.grade))))));
   }
 
@@ -109,7 +155,7 @@ export function render(root, t) {
     statsBox.innerHTML = '';
     if (!s.rows.length) return;
     const fmt = v => (v == null || !isFinite(v) ? '—' : Math.round(v * 10) / 10);
-    const items = [{ name: '加權平均', vals: result.map(x => x.avg) }, ...s.cols.filter(c => c.score).map(c => ({ name: c.name, vals: s.rows.map(r => num(r[c.i])) }))];
+    const items = [{ name: '加權平均', vals: result.map(x => x.avg) }, ...activeGroups().map(k => ({ name: s.groups[k].name, vals: result.map(x => x.gavg[k]) })), ...s.cols.filter(c => c.score).map(c => ({ name: c.name, vals: s.rows.map(r => num(r[c.i])) }))];
     const cuts = SCHEMES[s.scheme].cuts, dist = {};
     result.forEach(x => { if (x.grade) dist[x.grade] = (dist[x.grade] || 0) + 1; });
     statsBox.append(h('table', { class: 'dt-table gr-table' },
@@ -117,7 +163,7 @@ export function render(root, t) {
       h('tbody', {}, items.map(it => { const st = stats(it.vals), pass = it.vals.filter(v => v != null && v >= s.pass).length; return h('tr', {}, h('td', { class: 'b' }, it.name), h('td', { class: 'num' }, st.n || 0), h('td', { class: 'num' }, fmt(st.mean)), h('td', { class: 'num' }, fmt(st.median)), h('td', { class: 'num' }, fmt(st.sd)), h('td', { class: 'num' }, fmt(st.max)), h('td', { class: 'num' }, fmt(st.min)), h('td', { class: 'num' }, st.n ? `${pass} 人（${Math.round(pass / st.n * 100)}%）` : '—')); }))),
       h('p', { class: 'muted', style: { padding: '6px 10px', margin: 0, fontSize: '.88rem' } }, '等第人數：' + cuts.map(([, g]) => `${g} ${dist[g] || 0} 人`).join('、')));
     chartSel.innerHTML = '';
-    [['avg', '加權平均'], ...s.cols.filter(c => c.score).map(c => [String(c.i), c.name])].forEach(([v, l]) => chartSel.append(h('option', { value: v }, l)));
+    [['avg', '加權平均'], ...activeGroups().map(k => ['g' + k, s.groups[k].name]), ...s.cols.filter(c => c.score).map(c => [String(c.i), c.name])].forEach(([v, l]) => chartSel.append(h('option', { value: v }, l)));
     chartSel.value = s.chartCol;
   }
 
@@ -125,8 +171,9 @@ export function render(root, t) {
   const chart = h('canvas', { class: 'gr-chart' });
   const chartSel = h('select', { onchange: e => { s.chartCol = e.target.value; drawChart(); } });
   function chartData() {
-    const vals = s.chartCol === 'avg' ? result.map(x => x.avg) : s.rows.map(r => num(r[+s.chartCol]));
-    const name = s.chartCol === 'avg' ? '加權平均' : s.cols[+s.chartCol]?.name;
+    const gc = /^g[AB]$/.test(s.chartCol) ? s.chartCol[1] : null;
+    const vals = s.chartCol === 'avg' ? result.map(x => x.avg) : gc ? result.map(x => x.gavg[gc]) : s.rows.map(r => num(r[+s.chartCol]));
+    const name = s.chartCol === 'avg' ? '加權平均' : gc ? s.groups[gc].name : s.cols[+s.chartCol]?.name;
     return { vals: vals.filter(v => v != null), name };
   }
   function drawChart(target = chart, W = 900, H = 420) {
@@ -156,15 +203,16 @@ export function render(root, t) {
 
   // ── 匯出 ──
   function exportRows() {
-    const shown = [...idCols(), ...s.cols.filter(c => c.score)];
+    const shown = [...idCols(), ...s.cols.filter(c => c.score)], gk = activeGroups();
     const list = s.sort === 'rank' ? result.slice().sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9)) : result;
-    return [[...shown.map(c => c.name), '加權平均', '排名', '等第'], ...list.map(x => [...shown.map(c => x.r[c.i]), x.avg ?? '', x.rank ?? '', x.grade])];
+    return [[...shown.map(c => c.name), ...gk.map(k => s.groups[k].name), '加權平均', '排名', '等第', '扣除的成績'],
+      ...list.map(x => [...shown.map(c => x.r[c.i]), ...gk.map(k => x.gavg[k] ?? ''), x.avg ?? '', x.rank ?? '', x.grade, [...x.dropped].map(i => `${s.cols[i].name}${x.r[i] === '' ? '(空白)' : '(' + x.r[i] + ')'}`).join('、')])];
   }
   async function exportXlsx() {
     if (!s.rows.length) { toast('請先輸入成績'); return; }
     const st = [['項目', '人數', '平均', '中位數', '標準差', '最高', '最低', '及格人數'],
-      ...[{ name: '加權平均', vals: result.map(x => x.avg) }, ...s.cols.filter(c => c.score).map(c => ({ name: c.name, vals: s.rows.map(r => num(r[c.i])) }))].map(it => { const q = stats(it.vals), r1 = v => (v == null ? '' : Math.round(v * 100) / 100); return [it.name, q.n || 0, r1(q.mean), r1(q.median), r1(q.sd), r1(q.max), r1(q.min), it.vals.filter(v => v != null && v >= s.pass).length]; }),
-      [], ['比例設定'], ...s.cols.filter(c => c.use).map(c => [c.name, c.w + '%']), ['空白成績', s.blank === 'zero' ? '以 0 分計' : '不列入計算']];
+      ...[{ name: '加權平均', vals: result.map(x => x.avg) }, ...activeGroups().map(k => ({ name: s.groups[k].name, vals: result.map(x => x.gavg[k]) })), ...s.cols.filter(c => c.score).map(c => ({ name: c.name, vals: s.rows.map(r => num(r[c.i])) }))].map(it => { const q = stats(it.vals), r1 = v => (v == null ? '' : Math.round(v * 100) / 100); return [it.name, q.n || 0, r1(q.mean), r1(q.median), r1(q.sd), r1(q.max), r1(q.min), it.vals.filter(v => v != null && v >= s.pass).length]; }),
+      [], ['比例設定'], ...s.cols.filter(c => c.use && !c.group).map(c => [c.name, c.w + '%']), ...activeGroups().map(k => [s.groups[k].name, s.groups[k].w + '%', `平均 ${s.cols.filter(c => c.use && c.group === k).map(c => c.name).join('、')}`, s.groups[k].drop ? `扣掉最低 ${s.groups[k].drop} 個（空白先扣）` : '不扣']), ['空白成績', s.blank === 'zero' ? '以 0 分計' : '不列入計算']];
     await saveAsFile(() => makeXlsx([{ name: '成績', rows: exportRows() }, { name: '統計', rows: st }]), '成績計算結果.xlsx');
   }
 
