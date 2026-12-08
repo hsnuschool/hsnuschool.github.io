@@ -120,7 +120,7 @@ export function wrapText(g, text, maxW) {
   for (const para of String(text || '').split('\n')) {
     let line = '';
     for (const ch of para) {
-      if (g.measureText(line + ch).width > maxW && line && !'，。、；：！？）」』,.!?;:)'.includes(ch)) { out.push(line); line = ch.trim() ? ch : ''; }
+      if (g.measureText(line + ch).width > maxW && line && !'，。、；：！？）」』》〉,.!?;:)'.includes(ch)) { out.push(line); line = ch.trim() ? ch : ''; }
       else line += ch;
     }
     out.push(line);

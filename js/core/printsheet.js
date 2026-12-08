@@ -18,7 +18,7 @@ export function wrap(g, text, maxW) {
   for (const para of String(text || '').replace(/\r/g, '').split('\n')) {
     let line = '';
     for (const ch of para) {
-      if (g.measureText(line + ch).width > maxW && line && !'，。、；：！？）」』,.!?;:)'.includes(ch)) { out.push(line); line = ch.trim() ? ch : ''; }
+      if (g.measureText(line + ch).width > maxW && line && !'，。、；：！？）」』》〉,.!?;:)'.includes(ch)) { out.push(line); line = ch.trim() ? ch : ''; }
       else line += ch;
     }
     out.push(line);
@@ -75,4 +75,17 @@ export async function pagesToPdf(pages, { onProgress, isCancelled, quality = 0.9
     await new Promise(r => setTimeout(r, 0));
   }
   return new Blob([await pdf.save()], { type: 'application/pdf' });
+}
+
+// 拼版裁切線：只畫在整組卡片外圍的紙張邊緣，對齊每一條裁切位置（不會畫進卡片或卡片之間）
+export function sheetCropMarks(g, slots, cw, ch, { len = mm(4), off = mm(1.5) } = {}) {
+  if (!slots.length) return;
+  const xs = [...new Set(slots.flatMap(s => [s.x, s.x + cw]).map(v => Math.round(v * 100) / 100))];
+  const ys = [...new Set(slots.flatMap(s => [s.y, s.y + ch]).map(v => Math.round(v * 100) / 100))];
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  g.save(); g.strokeStyle = '#888'; g.lineWidth = 1.2;
+  const L = (a, b, c, d) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); };
+  for (const x of xs) { const X = mm(x); L(X, mm(y0) - off, X, mm(y0) - off - len); L(X, mm(y1) + off, X, mm(y1) + off + len); }
+  for (const y of ys) { const Y = mm(y); L(mm(x0) - off, Y, mm(x0) - off - len, Y); L(mm(x1) + off, Y, mm(x1) + off + len, Y); }
+  g.restore();
 }
