@@ -25,7 +25,7 @@ export const TOOLS = [
   { id: 'palette', cat: 'img', icon: 'drop', title: '色票擷取與配色', desc: '從圖片取主色、點選取色、配色建議', keywords: '顏色 配色 取色 色碼 色票', status: R, module: 'palette' },
   { id: 'bg-remove', cat: 'img', icon: 'magic', title: 'AI 圖片去背', desc: '本機開源模型去背', status: P, phase: 3 },
   // 浮水印
-  { id: 'watermark', cat: 'wm', icon: 'stamp', title: '圖片浮水印', desc: '文字或 Logo、拖曳定位、滿版、批次', keywords: 'logo 版權 透明 浮水印', status: R, module: 'watermark' },
+  { id: 'watermark', cat: 'wm', icon: 'stamp', title: '圖片浮水印', desc: '文字、Logo 或網址／QR Code，拖曳定位、滿版、批次', keywords: 'logo 版權 透明 浮水印 網址 qr 作品集', status: R, module: 'watermark' },
   // PDF
   { id: 'pdf-merge', cat: 'pdf', icon: 'merge', title: 'PDF 合併', desc: '多份 PDF 依順序合併成一份', keywords: '合併 結合', status: R, module: 'pdf-merge' },
   { id: 'pdf-split', cat: 'pdf', icon: 'split', title: 'PDF 分割／擷取／刪頁', desc: '每頁拆開、依範圍擷取或刪除頁面', keywords: '拆分 頁面 擷取 刪除', status: R, module: 'pdf-split' },

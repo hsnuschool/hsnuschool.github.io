@@ -1,5 +1,6 @@
 import { h, toolHeader, field, segmented, rangeInput, numberInput, select, checkbox, toast } from '../core/ui.js';
 import { createBatch } from '../core/batch.js';
+import { encodeQR } from '../core/qr-encoder.js';
 import { decodeImage, makeCanvas, canvasToBlob, releaseCanvas, IMAGE_ACCEPT } from '../core/image.js';
 
 const FONTS = [
@@ -10,6 +11,36 @@ const FONTS = [
   ['Georgia,"Times New Roman",serif', 'Georgia'],
   ['"Courier New",monospace', '等寬字'],
 ];
+// 網址浮水印：產生「QR Code／網址文字」的標記圖，之後當成 Logo 貼上
+export function makeLinkMark(s) {
+  const url = (s.url || '').trim();
+  if (!url) return null;
+  const font = `600 56px "PingFang TC","Noto Sans TC","Microsoft JhengHei",Arial,sans-serif`;
+  const meas = makeCanvas(10, 10).getContext('2d'); meas.font = font;
+  const label = (s.linkLabel || url).trim(), tw = Math.ceil(meas.measureText(label).width);
+  if (s.linkStyle === 'text') {
+    const c = makeCanvas(tw + 24, 84), g = c.getContext('2d');
+    g.font = font; g.textBaseline = 'middle'; g.fillStyle = s.color;
+    g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 8; g.fillText(label, 12, 42);
+    return c;
+  }
+  const qr = encodeQR(url, { ecl: 'M' }), mod = 12, quiet = 3, qw = (qr.size + quiet * 2) * mod;
+  const withText = s.linkStyle === 'qrtext', pad = 18;
+  const W = withText ? Math.max(qw, Math.min(tw, qw * 3.2) + pad * 2) : qw, Hh = qw + (withText ? 84 : 0);
+  const c = makeCanvas(W, Hh), g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  const r = 20; g.beginPath(); g.moveTo(r, 0); g.arcTo(W, 0, W, Hh, r); g.arcTo(W, Hh, 0, Hh, r); g.arcTo(0, Hh, 0, 0, r); g.arcTo(0, 0, W, 0, r); g.fill();
+  g.fillStyle = '#000000';
+  const ox = (W - qw) / 2 + quiet * mod;
+  for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) if (qr.modules[y][x]) g.fillRect(ox + x * mod, quiet * mod + y * mod, mod, mod);
+  if (withText) {
+    g.font = font; g.fillStyle = '#14202c'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let t = label; while (g.measureText(t).width > W - pad * 2 && t.length > 1) t = t.slice(0, -1);
+    g.fillText(t === label ? t : t.slice(0, -1) + '…', W / 2, qw + 30);
+  }
+  return c;
+}
+
 const POS = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'];
 
 // 在畫布上繪製浮水印，供預覽與輸出共用
@@ -30,6 +61,7 @@ export function drawWatermark(g, W, H, s, logo) {
     if (s.shadow) { g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = fontPx * 0.12; }
     if (s.stroke) { g.strokeStyle = s.strokeColor; g.lineWidth = Math.max(1, fontPx * 0.06); g.lineJoin = 'round'; }
   } else {
+    if (s.kind === 'link') logo = s._mark;
     if (!logo) { g.restore(); return; }
     mw = Math.max(1, s.sizeMode === 'relative' ? W * s.logoSize / 100 : s.logoPx);
     mh = mw * logo.height / logo.width;
@@ -79,11 +111,11 @@ export function render(root, t) {
   const s = {
     kind: 'text', text: '© 2026 作者姓名', font: FONTS[0][0], bold: true, color: '#ffffff', opacity: 0.6, angle: 0,
     sizeMode: 'relative', size: 4, sizePx: 48, pos: 'br', x: 0.5, y: 0.5, margin: 3, tile: false, gap: 12,
-    logoSize: 15, logoPx: 200, shadow: true, stroke: false, strokeColor: '#000000', format: 'keep', quality: 0.92,
+    logoSize: 15, logoPx: 200, url: '', linkLabel: '', linkStyle: 'qrtext', _mark: null, shadow: true, stroke: false, strokeColor: '#000000', format: 'keep', quality: 0.92,
   };
   let logo = null, previewImg = null, previewFile = null;
 
-  root.append(toolHeader(t, { extra: '自行決定浮水印內容：文字、上傳的 Logo 或透明 PNG。可拖曳位置、九宮格定位或滿版重複，並批次套用到多張圖片。' }));
+  root.append(toolHeader(t, { extra: '自行決定浮水印內容：文字、上傳的 Logo、透明 PNG，或網址／QR Code（讓人掃描看作品集）。可拖曳位置、九宮格定位或滿版重複，並批次套用到多張圖片。' }));
 
   // 預覽
   const canvas = h('canvas', { 'aria-label': '浮水印預覽，可拖曳調整位置' });
@@ -129,6 +161,14 @@ export function render(root, t) {
     field('顏色', h('input', { type: 'color', value: s.color, oninput: e => { s.color = e.target.value; redraw(); } })),
     h('div', { class: 'field' }, h('span', {}, '效果'), checkbox('粗體', s.bold, v => { s.bold = v; redraw(); }), checkbox('陰影（深淺背景都清楚）', s.shadow, v => { s.shadow = v; redraw(); }), checkbox('外框', s.stroke, v => { s.stroke = v; redraw(); })),
     field('外框顏色', h('input', { type: 'color', value: s.strokeColor, oninput: e => { s.strokeColor = e.target.value; redraw(); } })));
+  const updMark = () => { try { s._mark = makeLinkMark(s); linkErr.textContent = ''; } catch (e) { s._mark = null; linkErr.textContent = e.message; } redraw(); };
+  const linkErr = h('small', { class: 'muted', style: { color: 'var(--danger, #c0392b)' } });
+  const linkBox = h('div', { class: 'fields hidden' },
+    field('網址', h('input', { type: 'url', placeholder: 'https://… （太長的網址建議先用本站「短網址」縮短）', oninput: e => { s.url = e.target.value; updMark(); } }), { wide: true }),
+    field('顯示方式', select([['qrtext', 'QR Code＋網址文字'], ['qr', '只有 QR Code'], ['text', '只有網址文字']], s.linkStyle, v => { s.linkStyle = v; updMark(); })),
+    field('顯示文字（選填）', h('input', { type: 'text', placeholder: '留空就顯示網址本身，例如：作品集 hsnu.link/abc', oninput: e => { s.linkLabel = e.target.value; updMark(); } })),
+    h('p', { class: 'muted wide', style: { fontSize: '.82rem', margin: 0 } }, '要讓人掃描時，QR Code 透明度建議 80% 以上、寬度至少約圖片的 12%，並放在角落不要旋轉。網址文字的顏色沿用「文字」分頁的顏色設定。'),
+    linkErr);
   const logoInfo = h('small', { class: 'muted' }, '尚未選擇（建議使用透明背景 PNG）');
   const logoBox = h('div', { class: 'fields hidden' },
     h('label', { class: 'field wide' }, h('span', {}, 'Logo／圖片'),
@@ -144,7 +184,8 @@ export function render(root, t) {
   const logoFix = numberInput(s.logoPx, { min: 8 }, v => { s.logoPx = v || 8; redraw(); });
   function sync() {
     const txt = s.kind === 'text', rel = s.sizeMode === 'relative';
-    sizeLabel.textContent = txt ? (rel ? '字體大小（圖片寬度的 %）' : '字體大小（px）') : (rel ? 'Logo 寬度（圖片寬度的 %）' : 'Logo 寬度（px）');
+    const nm = s.kind === 'link' ? '浮水印' : 'Logo';
+    sizeLabel.textContent = txt ? (rel ? '字體大小（圖片寬度的 %）' : '字體大小（px）') : (rel ? `${nm}寬度（圖片寬度的 %）` : `${nm}寬度（px）`);
     sizeRel.classList.toggle('hidden', !(txt && rel)); sizeFix.classList.toggle('hidden', !(txt && !rel));
     logoRel.classList.toggle('hidden', !(!txt && rel)); logoFix.classList.toggle('hidden', !(!txt && !rel));
   }
@@ -157,15 +198,16 @@ export function render(root, t) {
   renderGrid();
   const tileCheck = checkbox('滿版重複排列', s.tile, v => { s.tile = v; renderGrid(); redraw(); });
 
+  const opRange = rangeInput(s.opacity, 0.05, 1, 0.05, v => { s.opacity = v; redraw(); }, v => Math.round(v * 100) + '%');
   const settings = h('div', { class: 'panel' },
     h('h3', {}, '浮水印內容'),
-    segmented([['text', '文字'], ['image', '圖片／Logo']], s.kind, v => { s.kind = v; textBox.classList.toggle('hidden', v !== 'text'); logoBox.classList.toggle('hidden', v !== 'image'); sync(); redraw(); }),
-    h('div', { style: { marginTop: '12px' } }, textBox, logoBox),
+    segmented([['text', '文字'], ['image', '圖片／Logo'], ['link', '網址／QR Code']], s.kind, v => { s.kind = v; textBox.classList.toggle('hidden', v !== 'text'); logoBox.classList.toggle('hidden', v !== 'image'); linkBox.classList.toggle('hidden', v !== 'link'); if (v === 'link' && s.opacity < 0.8) { s.opacity = 0.9; const r = opRange.querySelector('input'); r.value = 0.9; r.dispatchEvent(new Event('input')); } sync(); redraw(); }),
+    h('div', { style: { marginTop: '12px' } }, textBox, logoBox, linkBox),
     h('h3', { style: { marginTop: '18px' } }, '外觀與位置'),
     h('div', { class: 'fields' },
       h('div', { class: 'field' }, h('span', {}, '批次尺寸方式'), segmented([['relative', '依圖片等比例'], ['fixed', '固定像素']], s.sizeMode, v => { s.sizeMode = v; sync(); redraw(); })),
       h('div', { class: 'field' }, sizeLabel, sizeRel, sizeFix, logoRel, logoFix),
-      h('div', { class: 'field' }, h('span', {}, '透明度'), rangeInput(s.opacity, 0.05, 1, 0.05, v => { s.opacity = v; redraw(); }, v => Math.round(v * 100) + '%')),
+      h('div', { class: 'field' }, h('span', {}, '透明度'), opRange),
       h('div', { class: 'field' }, h('span', {}, '角度'), rangeInput(s.angle, -90, 90, 1, v => { s.angle = v; redraw(); }, v => v + '°')),
       h('div', { class: 'field' }, h('span', {}, '位置（也可直接在預覽圖上拖曳）'), grid, tileCheck),
       h('div', { class: 'field' }, h('span', {}, '邊距／滿版間距'), rangeInput(s.margin, 0, 15, 0.5, v => { s.margin = v; s.gap = v * 4; redraw(); }, v => v + '%')),
@@ -179,7 +221,7 @@ export function render(root, t) {
     accept: IMAGE_ACCEPT, hint: '支援 JPG、PNG、WebP、HEIC', defaultPattern: '{name}{n}', zipName: '浮水印.zip', showSaving: false,
     filter: f => /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name),
     onChange: files => setPreviewFile(files[0] || null),
-    validate: () => (s.kind === 'image' && !logo ? '請先選擇 Logo 圖片' : s.kind === 'text' && !s.text.trim() ? '請輸入浮水印文字' : ''),
+    validate: () => (s.kind === 'link' && !s._mark ? '請先輸入網址' : s.kind === 'image' && !logo ? '請先選擇 Logo 圖片' : s.kind === 'text' && !s.text.trim() ? '請輸入浮水印文字' : ''),
     process: async (file, ctx) => {
       const img = await decodeImage(file);
       const c = makeCanvas(img.width, img.height);
