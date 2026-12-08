@@ -34,7 +34,7 @@ export const TOOLS = [
   { id: 'img-to-pdf', cat: 'pdf', icon: 'pdf', title: '圖片合併為 PDF', desc: '多張照片或作品合成一份 PDF', keywords: '照片 作品集 掃描', status: R, module: 'image-to-pdf' },
   { id: 'pdf-pages', cat: 'pdf', icon: 'rotate', title: 'PDF 頁面整理', desc: '看縮圖拖曳排序、旋轉、刪除頁面', keywords: '排序 旋轉 刪頁 順序', status: R, module: 'pdf-pages' },
   { id: 'pdf-number', cat: 'pdf', icon: 'hash', title: 'PDF 加頁碼／浮水印', desc: '頁碼、中文文字或 Logo 浮水印，可批次', keywords: '頁碼 浮水印 logo', status: R, module: 'pdf-number' },
-  { id: 'pdf-text', cat: 'pdf', icon: 'text', title: 'PDF 文字擷取與 OCR', desc: '文字型與掃描型 PDF', status: P, phase: 3 },
+  { id: 'pdf-text', cat: 'pdf', icon: 'text', title: 'PDF 文字擷取與 OCR', desc: '取出 PDF 文字，掃描檔自動 OCR，存 TXT／Word', keywords: 'pdf 文字 擷取 複製 ocr 掃描 辨識 word txt', status: R, module: 'pdf-text' },
   // Office
   { id: 'pptx-compress', cat: 'office', icon: 'slides', title: 'PowerPoint 簡報壓縮', desc: '壓縮內嵌圖片，壓縮後仍可編輯', keywords: 'pptx ppt 簡報 投影片 縮小', status: R, module: 'pptx-compress' },
   { id: 'excel-csv', cat: 'office', icon: 'table', title: 'Excel／CSV 轉檔', desc: '互轉、修正中文亂碼、貼上文字轉表格', keywords: 'excel csv xlsx 亂碼 big5 表格', status: R, module: 'excel-csv' },
@@ -45,7 +45,7 @@ export const TOOLS = [
   { id: 'shorturl', cat: 'net', icon: 'link', title: '短網址', desc: '長網址變成 hsnuschool.github.io/代碼，附 QR Code', keywords: '縮網址 短連結 url 表單 附中', status: R, module: 'shorturl', tag: '附中師生專用' },
   // 字幕
   { id: 'subtitle', cat: 'text', icon: 'cc', title: 'YouTube 逐字稿與字幕整理', desc: '匯入 SRT／VTT／TXT 或貼上逐字稿，清理、簡轉繁、匯出', keywords: 'youtube 字幕 逐字稿 srt vtt 簡繁', status: R, module: 'subtitle' },
-  { id: 'ocr', cat: 'text', icon: 'scan', title: 'OCR 文字辨識', desc: '繁中、英文、日文圖片轉文字', status: P, phase: 3 },
+  { id: 'ocr', cat: 'text', icon: 'scan', title: '圖片文字辨識（OCR）', desc: '照片、截圖、講義轉文字：繁中、直排、英文、日文', keywords: 'ocr 文字 辨識 照片 截圖 講義 轉文字 圖片轉文字', status: R, module: 'ocr' },
   { id: 'whisper', cat: 'text', icon: 'mic', title: '本機語音轉逐字稿', desc: '本機 Whisper 模型辨識影片／音訊', status: P, phase: 3 },
   // 教學與升學
   { id: 'picker', cat: 'teach', icon: 'dice', title: '隨機抽籤／點名／分組', desc: '匯入名單、不重複抽籤、自訂每組人數', keywords: '抽籤 點名 分組 隨機 座號', status: R, module: 'picker' },

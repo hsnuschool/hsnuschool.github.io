@@ -23,6 +23,9 @@ export const getJSZip = () => loadScript('vendor/jszip.min.js', 'JSZip');
 export const getPDFLib = () => loadScript('vendor/pdf-lib.min.js', 'PDFLib');
 
 let pdfjsP;
+// 中文等 CID 字型需要 cMap，沒有內嵌的標準字型需要 standard_fonts
+export const PDF_DOC_OPTS = { cMapUrl: new URL('vendor/pdfjs/cmaps/', base).href, cMapPacked: true, standardFontDataUrl: new URL('vendor/pdfjs/standard_fonts/', base).href, isEvalSupported: false };
+
 export function getPdfjs() {
   if (!pdfjsP) {
     pdfjsP = import(new URL('vendor/pdfjs/pdf.min.mjs', base).href).then(m => {

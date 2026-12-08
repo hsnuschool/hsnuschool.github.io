@@ -1,6 +1,6 @@
 import { h, toolHeader, field, segmented, select, rangeInput } from '../core/ui.js';
 import { createBatch } from '../core/batch.js';
-import { getPdfjs } from '../core/loader.js';
+import { getPdfjs, PDF_DOC_OPTS } from '../core/loader.js';
 import { canvasToBlob, makeCanvas, releaseCanvas } from '../core/image.js';
 import { parseRanges } from './pdf-split.js';
 
@@ -9,7 +9,7 @@ export const MAX_PIXELS = 16e6; // iPhone Safari 的畫布上限約 16.7M 像素
 export async function openPdfjs(file) {
   const pdfjs = await getPdfjs();
   const data = new Uint8Array(await file.arrayBuffer());
-  const task = pdfjs.getDocument({ data, isEvalSupported: false });
+  const task = pdfjs.getDocument({ ...PDF_DOC_OPTS, data });
   try {
     const doc = await task.promise;
     doc.close = () => { try { task.destroy(); } catch { } };
