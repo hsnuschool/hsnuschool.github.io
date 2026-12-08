@@ -1,0 +1,22 @@
+{
+  "name": "附中數位百寶箱",
+  "short_name": "百寶箱",
+  "description": "附中師生的免費數位工具：圖片、PDF、簡報、QR Code、座位表、計時器等，檔案不上傳。",
+  "lang": "zh-Hant-TW",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fa",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "教室座位表", "url": "/#tool-seating" },
+    { "name": "課堂計時器", "url": "/#tool-timer" },
+    { "name": "HEIC 轉 JPG", "url": "/#tool-heic" },
+    { "name": "QR Code", "url": "/#tool-qrcode" }
+  ]
+}

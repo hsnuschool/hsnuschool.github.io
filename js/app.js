@@ -173,4 +173,21 @@ function route() {
 window.addEventListener('hashchange', route);
 window.addEventListener('unhandledrejection', e => { console.error(e.reason); });
 route();
+
+// ── 可安裝成手機／電腦 App（PWA）──
+const inFrame = (() => { try { return window.self !== window.top; } catch { return true; } })();
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !inFrame) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+let deferredInstall = null;
+const installBtn = document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; installBtn && installBtn.classList.remove('hidden'); });
+installBtn && installBtn.addEventListener('click', async () => {
+  if (!deferredInstall) { location.hash = '#about'; return; }
+  deferredInstall.prompt();
+  const r = await deferredInstall.userChoice.catch(() => null);
+  if (r && r.outcome === 'accepted') { toast('已加到桌面'); installBtn.classList.add('hidden'); }
+  deferredInstall = null;
+});
+window.addEventListener('appinstalled', () => installBtn && installBtn.classList.add('hidden'));
 export { toast };
