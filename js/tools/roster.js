@@ -1,0 +1,201 @@
+// 名條／簽到表：匯入 Excel（可多個班級分頁）→ 18 週簽到表或空白名條，可隱藏敏感欄位，輸出 PDF 與 Excel
+import { h, toolHeader, field, select, numberInput, checkbox, toast, saveAsFile } from '../core/ui.js';
+import { parseCSV, readTableFile, parseXLSXAll } from '../core/table-import.js';
+import { makeXlsx } from '../core/xlsx-write.js';
+import { makeCanvas, releaseCanvas } from '../core/image.js';
+import { mm, pagesToPdf, fitFont, FONTS } from '../core/printsheet.js';
+
+const SENSITIVE = /特殊|特教|身障|身心|障礙|原住民|原民|族別|族籍|低收|中低|清寒|弱勢|身分|身份|證號|身分證|電話|手機|地址|住址|生日|出生|家長|監護|緊急|健康|病|輔導|IEP|備註/i;
+const ID_COLS = /座號|學號|姓名|名字|班級|號碼|編號/;
+const SAMPLE = `座號\t姓名\t身分別\t備註
+1\t王小明\t\t
+2\t林小華\t原住民\t
+3\t陳怡君\t\t特教生
+4\t張家豪\t\t
+5\t李佳穎\t\t`;
+
+export function render(root, t) {
+  const s = {
+    sheets: [], kind: 'sign', weeks: 18, perPageWeeks: 6, perPageRows: 25, paper: 'a4p', start: '', title: '', course: '', teacher: '', term: '',
+    blankCols: 6, blankHead: '', remarkW: 26, nameW: 24, font: 'sans', pi: 0, show: {},
+  };
+  root.append(toolHeader(t, { extra: '匯入班級名單（Excel 可多個分頁，一頁一班），產生 18 週簽到表或空白名條，自動分頁、簽名格夠大，最後留備註欄。特殊身分等欄位預設隱藏，不會印出；名單只在你的電腦上處理。' }));
+
+  // ── 名單 ──
+  const paste = h('textarea', { class: 'dt-paste', rows: 4, placeholder: '從 Excel 複製名單（第一列是標題，例如：座號、姓名）→ 在這裡貼上；多個班級請用「匯入 Excel」（一個分頁一班）' });
+  paste.addEventListener('paste', () => setTimeout(() => { const tb = clean(parseCSV(paste.value.replace(/\r/g, ''))); if (tb.length > 1) { s.sheets = [{ name: s.title || '班級', rows: tb }]; paste.value = ''; afterLoad(); } }, 0));
+  const file = h('input', { type: 'file', accept: '.xlsx,.csv,.txt', class: 'hidden', onchange: async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      if (/\.xlsx$/i.test(f.name)) s.sheets = (await parseXLSXAll(await f.arrayBuffer())).map(x => ({ name: x.name, rows: clean(x.rows) })).filter(x => x.rows.length > 1);
+      else s.sheets = [{ name: f.name.replace(/\.\w+$/, ''), rows: clean(await readTableFile(f)) }];
+      if (!s.sheets.length) throw new Error('沒有找到名單');
+      afterLoad();
+    } catch (err) { toast('匯入失敗：' + err.message, 'err'); }
+  } });
+  const clean = tb => tb.map(r => r.map(c => String(c ?? '').trim())).filter(r => r.some(Boolean));
+  const colsBox = h('div', { class: 'row', style: { gap: '4px 14px' } });
+  const sheetInfo = h('small', { class: 'muted' });
+  function afterLoad() {
+    const head = s.sheets[0].rows[0];
+    s.show = {};
+    head.forEach((name, i) => { s.show[name] = ID_COLS.test(name) && !SENSITIVE.test(name) && !/班級/.test(name); });
+    if (!Object.values(s.show).some(Boolean)) s.show[head[0]] = true;
+    renderCols(); s.pi = 0;
+    const n = s.sheets.reduce((a, x) => a + x.rows.length - 1, 0), big = Math.max(...s.sheets.map(x => x.rows.length - 1));
+    sheetInfo.textContent = `${s.sheets.length} 個班級（${s.sheets.map(x => x.name).join('、')}），共 ${n} 人；最多一班 ${big} 人`;
+    schedule();
+    toast(`已讀入 ${s.sheets.length} 個班級`);
+  }
+  function renderCols() {
+    colsBox.innerHTML = '';
+    const head = s.sheets[0]?.rows[0] || [];
+    head.forEach(name => {
+      const sens = SENSITIVE.test(name);
+      colsBox.append(h('label', { class: 'check' + (sens ? ' sens' : '') }, h('input', { type: 'checkbox', checked: s.show[name], onchange: e => { s.show[name] = e.target.checked; schedule(); } }), ' ' + name + (sens ? '（敏感，預設隱藏）' : '')));
+    });
+  }
+
+  // ── 版面計算 ──
+  const PAPER = { a4p: [210, 297], a4l: [297, 210], a3p: [297, 420], a3l: [420, 297], b4l: [364, 257] };
+  function layout() {
+    const [pw, ph] = PAPER[s.paper], m = 10, headH = 20, colHeadH = s.kind === 'sign' && s.start ? 13 : 10;
+    const head = s.sheets[0]?.rows[0] || ['座號', '姓名'];
+    const idCols = head.map((n, i) => ({ n, i })).filter(c => s.show[c.n]);
+    const idW = idCols.map(c => (/姓名|名字/.test(c.n) ? s.nameW : /座號|號碼/.test(c.n) ? 12 : 20));
+    const nCols = s.kind === 'sign' ? s.weeks : s.blankCols;
+    const per = Math.max(1, Math.min(s.kind === 'sign' ? s.perPageWeeks : s.blankCols, nCols));
+    const wAvail = pw - m * 2 - idW.reduce((a, b) => a + b, 0) - s.remarkW;
+    const cellW = wAvail / per;
+    const rowH = (ph - m * 2 - headH - colHeadH - 6) / s.perPageRows;
+    return { pw, ph, m, headH, colHeadH, idCols, idW, nCols, per, cellW, rowH };
+  }
+  const weekDate = k => { if (!s.start) return ''; const d = new Date(s.start + 'T00:00:00'); d.setDate(d.getDate() + 7 * k); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  const blankHeads = () => { const custom = s.blankHead.split(/[,，、\s]+/).filter(Boolean); return Array.from({ length: s.blankCols }, (_, k) => custom[k] || ''); };
+
+  function pagesFor(sheet) {
+    const L = layout(), students = sheet.rows.slice(1), out = [];
+    const colGroups = []; for (let c = 0; c < L.nCols; c += L.per) colGroups.push([c, Math.min(L.nCols, c + L.per)]);
+    const rowGroups = []; for (let r = 0; r < Math.max(1, students.length); r += s.perPageRows) rowGroups.push([r, Math.min(students.length, r + s.perPageRows)]);
+    const total = colGroups.length * rowGroups.length; let pno = 0;
+    for (const cg of colGroups) for (const rg of rowGroups) { pno++; const n = pno; out.push({ wMm: L.pw, hMm: L.ph, draw: g => drawPage(g, L, sheet, students.slice(rg[0], rg[1]), cg, n, total) }); }
+    return out;
+  }
+  function drawPage(g, L, sheet, rows, [c0, c1], pno, total) {
+    const F = FONTS[s.font], X = v => mm(v);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, X(L.pw), X(L.ph));
+    g.fillStyle = '#111'; g.textBaseline = 'middle';
+    // 標題
+    const cls = s.title || sheet.name;
+    const title = [cls, s.course, s.kind === 'sign' ? '簽到表' : '名條'].filter(Boolean).join('　');
+    g.textAlign = 'center'; fitFont(g, title, X(L.pw - L.m * 2), X(6.4), X(3.5), 700, F); g.fillText(title, X(L.pw / 2), X(L.m + 5));
+    g.font = `400 ${X(3.2)}px ${F}`; g.fillStyle = '#444';
+    const sub = [s.term, s.teacher ? `教師：${s.teacher}` : '', s.kind === 'sign' ? `第 ${c0 + 1}–${c1} 週` : ''].filter(Boolean).join('　');
+    if (sub) g.fillText(sub, X(L.pw / 2), X(L.m + 12.5));
+    g.textAlign = 'right'; g.fillText(`第 ${pno}／${total} 頁`, X(L.pw - L.m), X(L.m + 12.5));
+    // 表格
+    const top = L.m + L.headH, xs = [L.m]; L.idW.forEach(w => xs.push(xs[xs.length - 1] + w));
+    const firstCell = xs[xs.length - 1], cols = c1 - c0;
+    for (let k = 0; k < cols; k++) xs.push(firstCell + L.cellW * (k + 1));
+    xs.push(xs[xs.length - 1] + s.remarkW);
+    const tableBottom = top + L.colHeadH + L.rowH * s.perPageRows;
+    // 表頭
+    g.fillStyle = '#eef2f6'; g.fillRect(X(L.m), X(top), X(xs[xs.length - 1] - L.m), X(L.colHeadH));
+    g.fillStyle = '#111'; g.textAlign = 'center';
+    const heads = [...L.idCols.map(c => c.n)];
+    for (let k = c0; k < c1; k++) heads.push(s.kind === 'sign' ? `第${k + 1}週` : blankHeads()[k]);
+    heads.push('備註');
+    heads.forEach((txt, i) => {
+      const cx = X((xs[i] + xs[i + 1]) / 2), w = X(xs[i + 1] - xs[i] - 1);
+      const isWeek = s.kind === 'sign' && i >= L.idCols.length && i < heads.length - 1;
+      fitFont(g, txt, w, X(3.4), X(2.2), 700, F);
+      if (isWeek && s.start) { g.fillText(txt, cx, X(top + L.colHeadH * 0.36)); g.font = `400 ${X(2.6)}px ${F}`; g.fillStyle = '#555'; g.fillText(weekDate(c0 + i - L.idCols.length), cx, X(top + L.colHeadH * 0.74)); g.fillStyle = '#111'; }
+      else g.fillText(txt, cx, X(top + L.colHeadH / 2));
+    });
+    // 學生列
+    const fs = Math.min(4.2, L.rowH * 0.5);
+    for (let r = 0; r < s.perPageRows; r++) {
+      const y = top + L.colHeadH + r * L.rowH, row = rows[r];
+      if (r % 2 === 1) { g.fillStyle = '#f6f8fa'; g.fillRect(X(L.m), X(y), X(xs[xs.length - 1] - L.m), X(L.rowH)); }
+      if (!row) continue;
+      L.idCols.forEach((c, i) => { g.fillStyle = '#111'; g.textAlign = /姓名|名字/.test(c.n) ? 'left' : 'center'; fitFont(g, row[c.i] || '', X(L.idW[i] - 2.5), X(fs), X(2.2), 400, F); g.fillText(row[c.i] || '', g.textAlign === 'left' ? X(xs[i] + 1.5) : X((xs[i] + xs[i + 1]) / 2), X(y + L.rowH / 2)); });
+    }
+    // 格線
+    g.strokeStyle = '#333'; g.lineWidth = X(0.25);
+    const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(X(x1), X(y1)); g.lineTo(X(x2), X(y2)); g.stroke(); };
+    xs.forEach(x => line(x, top, x, tableBottom));
+    line(L.m, top, xs[xs.length - 1], top); line(L.m, top + L.colHeadH, xs[xs.length - 1], top + L.colHeadH);
+    for (let r = 1; r <= s.perPageRows; r++) { g.lineWidth = X(r % 5 === 0 ? 0.35 : 0.2); line(L.m, top + L.colHeadH + r * L.rowH, xs[xs.length - 1], top + L.colHeadH + r * L.rowH); }
+    g.lineWidth = X(0.5); g.strokeRect(X(L.m), X(top), X(xs[xs.length - 1] - L.m), X(tableBottom - top));
+  }
+
+  // ── 預覽 ──
+  const cv = h('canvas', { class: 'ct-page' }), pvInfo = h('div', { class: 'muted', style: { fontSize: '.86rem' } });
+  const pager = h('div', { class: 'row', style: { gap: '6px' } });
+  let tm; function schedule() { clearTimeout(tm); tm = setTimeout(preview, 60); }
+  function allPages() { return (s.sheets.length ? s.sheets : [{ name: '範例班級', rows: parseCSV(SAMPLE) }]).flatMap(sh => pagesFor(sh)); }
+  function preview() {
+    const L = layout(), pages = allPages();
+    s.pi = Math.min(s.pi, pages.length - 1);
+    const p = pages[s.pi], W = mm(p.wMm), H = mm(p.hMm);
+    const boxW = Math.max(260, (cv.parentElement?.clientWidth || 520) - 24), sc = Math.min(boxW / W, 720 / H), dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(W * sc * dpr); cv.height = Math.round(H * sc * dpr); cv.style.width = Math.round(W * sc) + 'px'; cv.style.height = Math.round(H * sc) + 'px';
+    const g = cv.getContext('2d'); g.setTransform(sc * dpr, 0, 0, sc * dpr, 0, 0); p.draw(g, W, H);
+    pager.innerHTML = '';
+    pager.append(h('button', { class: 'btn small', onclick: () => { if (s.pi > 0) { s.pi--; schedule(); } } }, '‹'), h('span', { class: 'muted', style: { fontSize: '.85rem' } }, `${s.pi + 1} / ${pages.length} 頁`), h('button', { class: 'btn small', onclick: () => { if (s.pi < pages.length - 1) { s.pi++; schedule(); } } }, '›'));
+    const warn = [];
+    if (L.cellW < 15) warn.push('簽名格偏窄，建議減少「每頁週數」或改橫式／A3');
+    if (L.rowH < 8) warn.push('每格高度偏低，建議減少「每頁人數」');
+    if (L.cellW <= 0) warn.push('欄位太多放不下，請調整');
+    pvInfo.innerHTML = '';
+    pvInfo.append(h('b', {}, `簽名格大小：${L.cellW.toFixed(1)} × ${L.rowH.toFixed(1)} mm`), `　全部共 ${pages.length} 頁` + (s.sheets.length ? '' : '（目前是範例）'), warn.length ? h('div', { class: 'warn-text' }, '⚠ ' + warn.join('；')) : '');
+  }
+
+  // ── 設定 ──
+  const kindSel = select([['sign', '簽到表（第 1–N 週）'], ['blank', '空白名條（自訂欄位）']], s.kind, v => { s.kind = v; signBox.classList.toggle('hidden', v !== 'sign'); blankBox.classList.toggle('hidden', v !== 'blank'); schedule(); });
+  const signBox = h('div', { class: 'fields' },
+    field('週數', numberInput(s.weeks, { min: 1, max: 40 }, v => { if (v > 0) { s.weeks = v; schedule(); } })),
+    field('每頁週數', numberInput(s.perPageWeeks, { min: 1, max: 40 }, v => { if (v > 0) { s.perPageWeeks = v; schedule(); } })),
+    field('第 1 週日期（選填，自動每週加 7 天）', h('input', { type: 'date', oninput: e => { s.start = e.target.value; schedule(); } })));
+  const blankBox = h('div', { class: 'fields hidden' },
+    field('欄位數', numberInput(s.blankCols, { min: 1, max: 30 }, v => { if (v > 0) { s.blankCols = v; schedule(); } })),
+    field('欄位標題（選填，用逗號分開）', h('input', { type: 'text', placeholder: '例如：作業1, 作業2, 小考, 報告', oninput: e => { s.blankHead = e.target.value; schedule(); } }), { wide: true }));
+  const settings = h('div', { class: 'panel' },
+    h('h3', { style: { marginTop: 0 } }, '1. 班級名單'),
+    h('div', { class: 'row' }, h('button', { class: 'btn primary small', onclick: () => file.click() }, '匯入 Excel（可多個分頁）'), h('button', { class: 'btn small', onclick: () => { s.sheets = [{ name: '範例班級', rows: parseCSV(SAMPLE) }]; afterLoad(); } }, '用範例試試看'), file),
+    paste, sheetInfo,
+    h('div', { class: 'field', style: { marginTop: '10px' } }, h('span', {}, '要印出的欄位（敏感資料請不要勾）'), colsBox),
+    h('h3', { style: { marginTop: '18px' } }, '2. 表格'),
+    h('div', { class: 'fields' }, field('種類', kindSel)), signBox, blankBox,
+    h('div', { class: 'fields' },
+      field('紙張', select([['a4p', 'A4 直式'], ['a4l', 'A4 橫式'], ['b4l', 'B4 橫式'], ['a3l', 'A3 橫式'], ['a3p', 'A3 直式']], s.paper, v => { s.paper = v; schedule(); })),
+      field('每頁人數', numberInput(s.perPageRows, { min: 5, max: 60 }, v => { if (v >= 5) { s.perPageRows = v; schedule(); } })),
+      field('姓名欄寬（mm）', numberInput(s.nameW, { min: 14, max: 50 }, v => { if (v > 0) { s.nameW = v; schedule(); } })),
+      field('備註欄寬（mm）', numberInput(s.remarkW, { min: 10, max: 80 }, v => { if (v > 0) { s.remarkW = v; schedule(); } })),
+      field('字型', select([['sans', '黑體'], ['serif', '明體'], ['kai', '楷體']], s.font, v => { s.font = v; schedule(); }))),
+    h('h3', { style: { marginTop: '18px' } }, '3. 標題'),
+    h('div', { class: 'fields' },
+      field('班級名稱（空白＝用分頁名稱）', h('input', { type: 'text', placeholder: '例如：二年九班', oninput: e => { s.title = e.target.value; schedule(); } })),
+      field('課程', h('input', { type: 'text', placeholder: '例如：美術', oninput: e => { s.course = e.target.value; schedule(); } })),
+      field('學期', h('input', { type: 'text', placeholder: '例如：115 學年度第一學期', oninput: e => { s.term = e.target.value; schedule(); } })),
+      field('教師', h('input', { type: 'text', oninput: e => { s.teacher = e.target.value; schedule(); } }))),
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn primary', onclick: async () => { if (!s.sheets.length) { toast('請先匯入名單'); return; } toast('產生中…'); await saveAsFile(() => pagesToPdf(allPages()), (s.kind === 'sign' ? '簽到表' : '名條') + '.pdf'); } }, '下載 PDF（全部班級）…'),
+      h('button', { class: 'btn', onclick: exportXlsx }, '下載 Excel…')),
+    h('p', { class: 'muted', style: { fontSize: '.82rem' } }, '建議：一班 50 人時，A4 直式「每頁 25 人、每頁 6 週」簽名格約 21 × 10 mm；A3 橫式「每頁 25 人、每頁 18 週」約 18 × 10 mm。列印請選「實際大小」。'));
+
+  async function exportXlsx() {
+    if (!s.sheets.length) { toast('請先匯入名單'); return; }
+    const L = layout();
+    const sheets = s.sheets.map(sh => {
+      const idCols = L.idCols, cols = s.kind === 'sign' ? Array.from({ length: s.weeks }, (_, k) => `第${k + 1}週${s.start ? ' ' + weekDate(k) : ''}`) : blankHeads().map((x, k) => x || `欄${k + 1}`);
+      return { name: (s.title || sh.name).slice(0, 31), rows: [[...idCols.map(c => c.n), ...cols, '備註'], ...sh.rows.slice(1).map(r => [...idCols.map(c => r[c.i]), ...cols.map(() => ''), ''])] };
+    });
+    await saveAsFile(() => makeXlsx(sheets), (s.kind === 'sign' ? '簽到表' : '名條') + '.xlsx');
+  }
+
+  root.append(h('div', { class: 'layout-2' }, settings,
+    h('div', { class: 'panel collage-pv' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h3', { style: { margin: 0 } }, '預覽'), pager), h('div', { class: 'ec-box' }, cv), pvInfo)));
+  window.addEventListener('resize', () => { if (root.isConnected) schedule(); });
+  schedule();
+}

@@ -443,3 +443,4 @@ mark { background: #ffe58a; color: #111; border-radius: 2px; padding: 0 1px; }
 .gr-table td.gr-drop { color: #9aa3ad; text-decoration: line-through; }
 .ec-layouts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .ec-dl { align-items: center; gap: 6px; padding: 10px 12px; background: var(--accent-soft); border-radius: 8px; margin-top: 10px; }
+label.check.sens { color: #a4520a; }
