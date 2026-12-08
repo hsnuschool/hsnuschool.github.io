@@ -84,7 +84,7 @@ export function createRangePicker({ label = '只轉換其中一段（選填）',
   const setNow = inp => { inp.value = fmtTime(video.currentTime); update(); };
   function update() {
     const r = get();
-    info.textContent = dur ? `影片長度 ${fmtTime(dur)}` + (r ? `・選取 ${fmtTime(r.start)} – ${fmtTime(r.end)}（${(r.end - r.start).toFixed(1)} 秒）` : '・目前為整段') : '';
+    info.textContent = dur ? `長度 ${fmtTime(dur)}` + (r ? `・選取 ${fmtTime(r.start)} – ${fmtTime(r.end)}（${(r.end - r.start).toFixed(1)} 秒）` : '・目前為整段') : '';
   }
   function get() {
     const s = parseTime(startIn.value), e = parseTime(endIn.value);

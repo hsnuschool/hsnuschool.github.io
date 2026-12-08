@@ -47,7 +47,7 @@ export const TOOLS = [
   // 字幕
   { id: 'subtitle', cat: 'text', icon: 'cc', title: 'YouTube 逐字稿與字幕整理', desc: '匯入 SRT／VTT／TXT 或貼上逐字稿，清理、簡轉繁、匯出', keywords: 'youtube 字幕 逐字稿 srt vtt 簡繁', status: R, module: 'subtitle' },
   { id: 'ocr', cat: 'text', icon: 'scan', title: '圖片文字辨識（OCR）', desc: '照片、截圖、講義轉文字：繁中、直排、英文、日文', keywords: 'ocr 文字 辨識 照片 截圖 講義 轉文字 圖片轉文字', status: R, module: 'ocr' },
-  { id: 'whisper', cat: 'text', icon: 'mic', title: '本機語音轉逐字稿', desc: '本機 Whisper 模型辨識影片／音訊', status: P, phase: 3 },
+  { id: 'whisper', cat: 'text', icon: 'mic', title: '語音轉逐字稿（試驗）', desc: '上課、會議錄音轉文字；本機 AI 辨識，結果請再確認', keywords: '語音 逐字稿 錄音 轉文字 會議紀錄 whisper 字幕 srt 聽打', status: R, module: 'whisper', net: true },
   // 教學與升學
   { id: 'picker', cat: 'teach', icon: 'dice', title: '隨機抽籤／點名／分組', desc: '匯入名單、不重複抽籤、自訂每組人數', keywords: '抽籤 點名 分組 隨機 座號', status: R, module: 'picker' },
   { id: 'seating', cat: 'teach', icon: 'seat', title: '教室座位表', desc: '隨機排座位、鎖定、空位、交換，可列印', keywords: '座位 排座位 座位表 教室', status: R, module: 'seating' },
