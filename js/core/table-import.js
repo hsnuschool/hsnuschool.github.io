@@ -71,7 +71,11 @@ export async function parseXLSXAll(buf, firstOnly = false) {
         if (type === 's') val = shared[parseInt(v?.textContent)] ?? '';
         else if (type === 'inlineStr') val = [...c.getElementsByTagName('t')].map(t => t.textContent).join('');
         else if (type === 'b') val = v && v.textContent === '1' ? 'TRUE' : 'FALSE';
-        else val = v ? v.textContent : '';
+        else if (type === 'str' || type === 'e') val = v ? v.textContent : '';
+        else { // 數字：去除 Excel 浮點儲存誤差（74.90000000000001 → 74.9）
+          val = v ? v.textContent : '';
+          if (/^-?\d+(\.\d+)?(e[-+]?\d+)?$/i.test(val)) val = String(Number(parseFloat(val).toPrecision(15)));
+        }
         row[ci] = val;
       }
       rows[ri] = Array.from(row, x => x ?? '');

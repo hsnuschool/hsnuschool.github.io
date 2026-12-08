@@ -1,6 +1,7 @@
 // 成績小幫手：貼上或匯入 Excel 成績 → 加權平均、排名、等第、統計、分布圖 → 匯出 Excel（本機處理）
 import { h, toolHeader, field, select, numberInput, checkbox, toast, saveAsFile } from '../core/ui.js';
-import { parseCSV, readTableFile } from '../core/table-import.js';
+import { parseCSV, readTableFile, parseXLSXAll } from '../core/table-import.js';
+import { num, calcGrades } from '../core/grades-calc.js';
 import { makeXlsx } from '../core/xlsx-write.js';
 import { canvasToBlob } from '../core/image.js';
 
@@ -20,7 +21,6 @@ const SAMPLE = `座號\t姓名\t作業1\t作業2\t作業3\t作業4\t作業5\t期
 7\t吳欣怡\t83\t85\t88\t79\t90\t79\t81
 8\t蔡承恩\t55\t60\t\t50\t62\t40\t52`;
 
-const num = v => { const t = String(v ?? '').trim(); if (t === '' || !/^-?\d+(\.\d+)?$/.test(t)) return null; return parseFloat(t); };
 function stats(arr) {
   const a = arr.filter(v => v != null && isFinite(v)).sort((x, y) => x - y), n = a.length;
   if (!n) return { n: 0 };
@@ -35,19 +35,48 @@ export function render(root, t) {
 
   // ── 輸入 ──
   const paste = h('textarea', { class: 'dt-paste', rows: 5, placeholder: '在 Excel 選取整個成績表（第一列是標題，例如：座號、姓名、平時成績、期中考、期末考）→ 複製 → 在這裡貼上' });
-  paste.addEventListener('paste', () => setTimeout(() => load(parseCSV(paste.value.replace(/\r/g, ''))), 0));
-  const file = h('input', { type: 'file', accept: '.xlsx,.csv,.txt', class: 'hidden', onchange: async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { load(await readTableFile(f)); } catch (err) { toast('匯入失敗：' + err.message, 'err'); } } });
-  function load(table) {
+  paste.addEventListener('paste', () => setTimeout(() => { s.sheets = []; renderSheetTabs(); load(parseCSV(paste.value.replace(/\r/g, ''))); }, 0));
+  const file = h('input', { type: 'file', accept: '.xlsx,.csv,.txt', class: 'hidden', onchange: async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      if (/\.xlsx$/i.test(f.name)) {
+        const all = (await parseXLSXAll(await f.arrayBuffer())).filter(sh => sh.rows.filter(r => r.some(c => String(c).trim())).length >= 2);
+        if (!all.length) throw new Error('檔案中沒有成績資料');
+        s.sheets = all; s.sheetIdx = 0; renderSheetTabs(); load(all[0].rows);
+        if (all.length > 1) toast(`這個檔案有 ${all.length} 個分頁，可在上方切換，或選「全部分頁合併」一起排名`);
+      } else { s.sheets = []; renderSheetTabs(); load(await readTableFile(f)); }
+    } catch (err) { toast('匯入失敗：' + err.message, 'err'); }
+  } });
+  // ── 多個分頁（工作表）──
+  const sheetTabs = h('div', { class: 'ct-list hidden', style: { marginTop: '10px' } });
+  function renderSheetTabs() {
+    sheetTabs.innerHTML = '';
+    const sh = s.sheets || [];
+    sheetTabs.classList.toggle('hidden', sh.length < 2); allSheetsLabel.classList.toggle('hidden', sh.length < 2);
+    if (sh.length < 2) return;
+    sh.forEach((x, i) => sheetTabs.append(h('button', { class: 'chip' + (s.sheetIdx === i ? ' on' : ''), onclick: () => { s.sheetIdx = i; renderSheetTabs(); load(x.rows, true); } }, x.name)));
+    sheetTabs.append(h('button', { class: 'chip' + (s.sheetIdx === -1 ? ' on' : ''), onclick: () => { s.sheetIdx = -1; renderSheetTabs(); load(mergedSheets(), true); } }, '全部分頁合併'));
+  }
+  function mergedSheets() { // 標題相同的分頁合併，前面加上「分頁」欄
+    const sh = s.sheets, head = sh[0].rows[0].map(v => String(v ?? '').trim());
+    const same = sh.filter(x => JSON.stringify(x.rows[0].map(v => String(v ?? '').trim())) === JSON.stringify(head));
+    if (same.length < sh.length) toast(`有 ${sh.length - same.length} 個分頁的標題列不同，沒有合併進來`, 'err');
+    return [['分頁', ...head], ...same.flatMap(x => x.rows.slice(1).filter(r => r.some(c => String(c).trim())).map(r => [x.name, ...r]))];
+  }
+  function load(table, keep = false) {
     table = table.filter(r => r.some(c => String(c).trim()));
     if (table.length < 2) { toast('至少需要標題列和一位學生的資料', 'err'); return; }
     const width = Math.max(...table.map(r => r.length));
     s.head = Array.from({ length: width }, (_, i) => String(table[0][i] ?? '').trim() || `欄位${i + 1}`);
     s.rows = table.slice(1).map(r => Array.from({ length: width }, (_, i) => String(r[i] ?? '').trim()));
+    const prev = keep ? Object.fromEntries((s.cols || []).map(c => [c.name, c])) : {};
     s.cols = s.head.map((name, i) => {
       const vals = s.rows.map(r => r[i]).filter(v => v !== ''), nums = vals.filter(v => num(v) != null);
-      const isScore = vals.length > 0 && nums.length / vals.length >= 0.8 && !/座號|學號|號碼|編號|^no$|班級|年級/i.test(name);
-      return { i, name, score: isScore, use: isScore, w: 0, group: '' };
+      const isScore = vals.length > 0 && nums.length / vals.length >= 0.8 && !/座號|學號|號碼|編號|^no$|班級|年級|分頁/i.test(name);
+      const p = prev[name];
+      return p && p.score === isScore ? { i, name, score: isScore, use: p.use, w: p.w, group: p.group } : { i, name, score: isScore, use: isScore, w: 0, group: '' };
     });
+    if (keep && Object.keys(prev).length) { paste.value = ''; renderWeights(); compute(); return; }
     // 名稱像「作業1、作業2…」「第1次小考」的欄位自動歸成群組 A（多次成績取平均）
     const seriesKey = n => (/\d+\s*$/.test(n) || /第.+次/.test(n) ? n.replace(/第?\s*[\d一二三四五六七八九十]+\s*次?|\d+\s*$/g, '').trim() : null);
     const keys = {}; s.cols.filter(c => c.score).forEach(c => { const k = seriesKey(c.name); if (k != null) (keys[k] ||= []).push(c); });
@@ -103,30 +132,8 @@ export function render(root, t) {
   let result = [];
   function compute() {
     const ps = parts().filter(p => p.w > 0), tw = ps.reduce((a, p) => a + p.w, 0);
-    wSum.textContent = ps.length ? `比例合計 ${Math.round(tw * 10) / 10}%` + (Math.abs(tw - 100) > 0.01 ? '（不是 100% 也可以，會自動換算）' : '') : '';
-    const cuts = SCHEMES[s.scheme].cuts;
-    result = s.rows.map((r, idx) => {
-      let sum = 0, wsum = 0; const dropped = new Set(), gavg = {};
-      for (const p of ps) {
-        let v;
-        if (p.kind === 'col') { v = num(r[p.c.i]); if (v == null && s.blank === 'zero') v = 0; }
-        else {
-          const mem = s.cols.filter(c => c.use && c.group === p.k).map(c => ({ c, v: num(r[c.i]) }));
-          mem.sort((a, b) => (a.v == null ? -Infinity : a.v) - (b.v == null ? -Infinity : b.v)); // 空白排最前（先被扣）
-          const n = Math.min(p.g.drop, Math.max(0, mem.length - 1));
-          mem.slice(0, n).forEach(m => dropped.add(m.c.i));
-          const keep = mem.slice(n).map(m => (m.v == null ? (s.blank === 'zero' ? 0 : null) : m.v)).filter(x => x != null);
-          v = keep.length ? keep.reduce((a, b) => a + b, 0) / keep.length : null;
-          gavg[p.k] = v == null ? null : Math.round(v * 10 ** s.dec) / 10 ** s.dec;
-        }
-        if (v == null) continue;
-        sum += v * p.w; wsum += p.w;
-      }
-      const avg = wsum ? sum / wsum : null, rounded = avg == null ? null : Math.round(avg * 10 ** s.dec) / 10 ** s.dec;
-      return { idx, r, avg: rounded, raw: avg, dropped, gavg, grade: rounded == null ? '' : (cuts.find(([th]) => rounded >= th) || cuts[cuts.length - 1])[1] };
-    });
-    const ordered = result.filter(x => x.raw != null).sort((a, b) => b.raw - a.raw);
-    ordered.forEach((x, k) => { x.rank = k > 0 && Math.abs(x.raw - ordered[k - 1].raw) < 1e-9 ? ordered[k - 1].rank : k + 1; });
+    wSum.textContent = ps.length ? `比例合計 ${Math.round(tw * 10) / 10}%` + (Math.abs(tw - 100) > 0.01 ? '（不是 100% 也可以，會依比例換算）' : '') : '';
+    result = calcGrades(s.rows, s.cols, s.groups, { blank: s.blank, dec: s.dec, cuts: SCHEMES[s.scheme].cuts });
     renderTable(); renderStats(); drawChart();
   }
 
@@ -213,13 +220,24 @@ export function render(root, t) {
     const st = [['項目', '人數', '平均', '中位數', '標準差', '最高', '最低', '及格人數'],
       ...[{ name: '加權平均', vals: result.map(x => x.avg) }, ...activeGroups().map(k => ({ name: s.groups[k].name, vals: result.map(x => x.gavg[k]) })), ...s.cols.filter(c => c.score).map(c => ({ name: c.name, vals: s.rows.map(r => num(r[c.i])) }))].map(it => { const q = stats(it.vals), r1 = v => (v == null ? '' : Math.round(v * 100) / 100); return [it.name, q.n || 0, r1(q.mean), r1(q.median), r1(q.sd), r1(q.max), r1(q.min), it.vals.filter(v => v != null && v >= s.pass).length]; }),
       [], ['比例設定'], ...s.cols.filter(c => c.use && !c.group).map(c => [c.name, c.w + '%']), ...activeGroups().map(k => [s.groups[k].name, s.groups[k].w + '%', `平均 ${s.cols.filter(c => c.use && c.group === k).map(c => c.name).join('、')}`, s.groups[k].drop ? `扣掉最低 ${s.groups[k].drop} 個（空白先扣）` : '不扣']), ['空白成績', s.blank === 'zero' ? '以 0 分計' : '不列入計算']];
-    await saveAsFile(() => makeXlsx([{ name: '成績', rows: exportRows() }, { name: '統計', rows: st }]), '成績計算結果.xlsx');
+    const sheets = [{ name: s.sheets?.length > 1 && s.sheetIdx >= 0 ? s.sheets[s.sheetIdx].name : '成績', rows: exportRows() }, { name: '統計', rows: st }];
+    if (s.sheets?.length > 1 && allSheetsOut.checked) { // 每個分頁用同樣設定各算一次
+      const keepIdx = s.sheetIdx, saved = { head: s.head, rows: s.rows, cols: s.cols, result };
+      sheets.length = 0;
+      s.sheets.forEach((x, i) => { s.sheetIdx = i; load(x.rows, true); sheets.push({ name: x.name.slice(0, 31), rows: exportRows() }); });
+      if (s.sheets.length > 1) { s.sheetIdx = -1; load(mergedSheets(), true); sheets.push({ name: '全部合併排名', rows: exportRows() }); }
+      s.sheetIdx = keepIdx; Object.assign(s, { head: saved.head, rows: saved.rows, cols: saved.cols }); result = saved.result; renderTable(); renderStats(); drawChart(); renderSheetTabs();
+      sheets.push({ name: '設定', rows: st.slice(st.findIndex(r => r[0] === '比例設定')) });
+    }
+    await saveAsFile(() => makeXlsx(sheets), '成績計算結果.xlsx');
   }
 
+  const allSheetsOut = h('input', { type: 'checkbox', checked: true });
+  const allSheetsLabel = h('label', { class: 'check hidden', style: { fontSize: '.88rem' } }, allSheetsOut, ' 匯出所有分頁');
   const settings = h('div', { class: 'panel' },
     h('h3', { style: { marginTop: 0 } }, '1. 貼上或匯入成績'),
-    h('div', { class: 'row' }, h('button', { class: 'btn primary small', onclick: () => file.click() }, '匯入 Excel／CSV'), h('button', { class: 'btn small', onclick: () => load(parseCSV(SAMPLE)) }, '用範例試試看'), file),
-    paste,
+    h('div', { class: 'row' }, h('button', { class: 'btn primary small', onclick: () => file.click() }, '匯入 Excel／CSV'), h('button', { class: 'btn small', onclick: () => { s.sheets = []; renderSheetTabs(); load(parseCSV(SAMPLE)); } }, '用範例試試看'), file),
+    sheetTabs, paste,
     h('h3', { style: { marginTop: '18px' } }, '2. 各項目比例'), weightsBox,
     h('h3', { style: { marginTop: '18px' } }, '3. 計算方式'),
     h('div', { class: 'fields' },
@@ -240,6 +258,7 @@ export function render(root, t) {
     h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h3', { style: { margin: 0 } }, '計算結果'),
       h('div', { class: 'row' },
         h('button', { class: 'btn small', onclick: async () => { try { await navigator.clipboard.writeText(exportRows().map(r => r.join('\t')).join('\n')); toast('已複製，可以直接貼回 Excel'); } catch { toast('無法複製', 'err'); } } }, '複製（貼回 Excel）'),
+        allSheetsLabel,
         h('button', { class: 'btn primary small', onclick: exportXlsx }, '下載 Excel…'))),
     h('div', { style: { marginTop: '10px' } }, tableBox),
     h('p', { class: 'muted', style: { fontSize: '.82rem' } }, '紅底表示加權平均未達及格分數；「缺」表示該項目空白。')));
