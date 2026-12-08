@@ -363,3 +363,19 @@ mark { background: #ffe58a; color: #111; border-radius: 2px; padding: 0 1px; }
 .site-card { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); text-decoration: none; background: var(--surface); }
 .site-card:hover { border-color: var(--accent); }
 .site-card small { color: var(--muted, #5b6b7c); font-size: .8rem; line-height: 1.4; }
+
+/* QR 辨識 */
+.result.err { border-color: color-mix(in srgb, #c0392b 40%, var(--line)); background: color-mix(in srgb, #c0392b 6%, var(--surface)); }
+.qr-result { display: flex; flex-direction: column; gap: 8px; }
+.qr-raw { margin: 0; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: .88rem; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; }
+.qr-host { font-size: 1.02rem; }
+.qr-host b { color: var(--accent); }
+.warn-text { color: #a4520a; font-size: .86rem; margin: 0; }
+.qr-steps ol { margin: 6px 0 0; padding-left: 1.3em; font-size: .9rem; line-height: 1.7; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: .95rem; }
+.kv > div { color: var(--muted); }
+.qr-cam { position: relative; margin-top: 12px; border-radius: 10px; overflow: hidden; background: #000; }
+.qr-video { display: block; width: 100%; max-height: 60vh; object-fit: cover; }
+.qr-frame { position: absolute; inset: 18% 22%; border: 3px solid rgba(255,255,255,.9); border-radius: 14px; box-shadow: 0 0 0 999px rgba(0,0,0,.28); pointer-events: none; }
+.qr-thumb { margin-top: 12px; text-align: center; }
+.qr-thumb canvas { max-width: 100%; max-height: 300px; width: auto; border-radius: 8px; border: 1px solid var(--line); }

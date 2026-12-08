@@ -41,7 +41,7 @@ export const TOOLS = [
   { id: 'wordcount', cat: 'text', icon: 'text', title: '中英文字數統計', desc: '中文字、英文單字、段落，可設字數上限', keywords: '字數 自述 學習歷程 作文', status: R, module: 'wordcount' },
   // 網路
   { id: 'qrcode', cat: 'net', icon: 'qr', title: 'QR Code 製作與批次生成', desc: '網址、Wi-Fi、名片、Logo、CSV／Excel 批次', keywords: 'qr 條碼 wifi 網址 批次', status: R, module: 'qrcode' },
-  { id: 'qr-scan', cat: 'net', icon: 'scan', title: 'QR Code 辨識／掃描', desc: '上傳圖片或用相機掃描', status: P, phase: 2 },
+  { id: 'qr-scan', cat: 'net', icon: 'scan', title: 'QR Code 辨識／掃描', desc: '圖片、截圖、貼上或相機掃描，看清內容再開啟', keywords: 'qr 掃描 辨識 條碼 轉帳 台灣pay 讀取', status: R, module: 'qr-scan' },
   { id: 'shorturl', cat: 'net', icon: 'link', title: '短網址', desc: '長網址變成 hsnuschool.github.io/代碼，附 QR Code', keywords: '縮網址 短連結 url 表單 附中', status: R, module: 'shorturl', tag: '附中師生專用' },
   // 字幕
   { id: 'subtitle', cat: 'text', icon: 'cc', title: 'YouTube 逐字稿與字幕整理', desc: '匯入 SRT／VTT／TXT 或貼上逐字稿，清理、簡轉繁、匯出', keywords: 'youtube 字幕 逐字稿 srt vtt 簡繁', status: R, module: 'subtitle' },
