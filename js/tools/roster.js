@@ -19,6 +19,7 @@ export function render(root, t) {
     sheets: [], kind: 'sign', weeks: 18, perPageWeeks: 6, perPageRows: 25, paper: 'a4p', start: '', end: '', dateMode: 'blank', days: new Set(), skip: new Set(), extra: new Set(), title: '', course: '', teacher: '', term: '',
     blankCols: 6, blankHead: '', mtgName: '', mtgWhen: '', mtgPlace: '', mtgHost: '', mtgCols: 'sign', mtgBlank: 40, remarkW: 26, nameW: 24, font: 'sans', pi: 0, show: {},
   };
+  if (t.id === 'meeting-sign') s.kind = 'meeting';
   root.append(toolHeader(t, { extra: '匯入班級名單（Excel 可多個分頁，一頁一班），產生 18 週上課簽到表、會議／活動簽到表或空白名條，自動分頁、簽名格夠大，最後留備註欄。特殊身分等欄位預設隱藏，不會印出；名單只在你的電腦上處理。' }));
 
   // ── 名單 ──
@@ -276,6 +277,7 @@ export function render(root, t) {
     await saveAsFile(() => makeXlsx(sheets), (isMtg() ? (s.mtgName || '會議') + '簽到表' : s.kind === 'sign' ? '簽到表' : '名條') + '.xlsx');
   }
 
+  if (s.kind === 'meeting') { signBox.classList.add('hidden'); mtgBox.classList.remove('hidden'); clsTitle.classList.add('hidden'); }
   root.append(h('div', { class: 'layout-2' }, settings,
     h('div', { class: 'panel collage-pv' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h3', { style: { margin: 0 } }, '預覽'), pager), h('div', { class: 'ec-box' }, cv), pvInfo)));
   window.addEventListener('resize', () => { if (root.isConnected) schedule(); });
