@@ -17,7 +17,7 @@ const SAMPLE = `座號\t姓名\t身分別\t備註
 export function render(root, t) {
   const s = {
     sheets: [], kind: 'sign', weeks: 18, perPageWeeks: 6, perPageRows: 25, paper: 'a4p', start: '', end: '', dateMode: 'blank', days: new Set(), skip: new Set(), extra: new Set(), title: '', course: '', teacher: '', term: '',
-    blankCols: 6, blankHead: '', mtgName: '', mtgWhen: '', mtgPlace: '', mtgHost: '', mtgCols: 'sign', mtgBlank: 40, roleCol: false, roles: {}, duty: false, dutyN: 2, dutyStart: 1, remarkW: 26, nameW: 24, font: 'sans', pi: 0, show: {},
+    blankCols: 6, blankHead: '', mtgName: '', mtgTopic: '', mtgDate: '', mtgT1: '', mtgT2: '', mtgPlace: '', mtgHost: '', mtgCols: 'sign', mtgBlank: 40, roleCol: false, roles: {}, duty: false, dutyN: 2, dutyStart: 1, remarkW: 26, nameW: 24, font: 'sans', pi: 0, show: {},
   };
   if (t.id === 'meeting-sign') { s.kind = 'meeting'; s.perPageRows = 20; }
   root.append(toolHeader(t, { extra: '匯入班級名單（Excel 可多個分頁，一頁一班），產生 18 週上課簽到表、研習／會議簽到表或空白名條，自動分頁、簽名格夠大，最後留備註欄。特殊身分等欄位預設隱藏，不會印出；名單只在你的電腦上處理。' }));
@@ -69,7 +69,7 @@ export function render(root, t) {
   // ── 版面計算 ──
   const PAPER = { a4p: [210, 297], a4l: [297, 210], a3p: [297, 420], a3l: [420, 297], b4l: [364, 257] };
   function layout() {
-    const [pw, ph] = PAPER[s.paper], m = 10, headH = s.kind === 'meeting' ? 24 : 20, colHeadH = s.kind === 'sign' && s.dateMode !== 'none' ? 13 : 10;
+    const [pw, ph] = PAPER[s.paper], m = 10, headH = s.kind === 'meeting' ? 32 : 20, colHeadH = s.kind === 'sign' && s.dateMode !== 'none' ? 13 : 10;
     const head = srcSheets()[0].rows[0];
     const idCols = head.map((n, i) => ({ n, i })).filter(c => s.show[c.n] ?? (!s.sheets.length && (ID_COLS.test(c.n) || /單位|處室|職稱/.test(c.n))));
     if (s.kind === 'sign' && s.roleCol) { const ni = idCols.findIndex(c => /姓名|名字/.test(c.n)); idCols.splice(ni < 0 ? idCols.length : ni + 1, 0, { n: '職務', i: -1 }); }
@@ -130,6 +130,15 @@ export function render(root, t) {
     for (const cg of colGroups) for (const rg of rowGroups) { pno++; const n = pno; out.push({ wMm: L.pw, hMm: L.ph, draw: g => drawPage(g, L, sheet, students.slice(rg[0], rg[1]), cg, n, total, rg[0], students.length) }); }
     return out;
   }
+  function mtgLines() {
+    const BL = '＿＿＿＿＿＿＿＿';
+    let dt = BL;
+    if (s.mtgDate) { const d = parse(s.mtgDate); dt = `${d.getFullYear() - 1911} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日（${WD[d.getDay()]}）`; }
+    const tm = (s.mtgT1 || s.mtgT2) ? `${s.mtgT1 || '＿＿'}～${s.mtgT2 || '＿＿'}` : '＿＿：＿＿～＿＿：＿＿';
+    return [[`主題：${s.mtgTopic || BL + BL + BL}`], [`日期：${dt}`, `時間：${tm}`], [`地點：${s.mtgPlace || BL}`, `主持人／講師：${s.mtgHost || BL}`]];
+  }
+  const pageTitle = sheet => isMtg() ? (s.mtgName || '研習') + '　簽到表' : [s.title || sheet.name, s.course, s.kind === 'sign' ? '簽到表' : '名條'].filter(Boolean).join('　');
+  const pageSub = (SC, c0, c1) => [s.term, s.teacher ? `教師：${s.teacher}` : '', SC ? (s.dateMode === 'calendar' && SC[c0].bot ? `${SC[c0].bot.replace(/\(.\)/, '')}–${SC[c1 - 1].bot.replace(/\(.\)/, '')}` : `第 ${c0 + 1}–${c1} 週`) : ''].filter(Boolean).join('　');
   function drawPage(g, L, sheet, rows, [c0, c1], pno, total, r0 = 0, nStu = 0) {
     const F = FONTS[s.font], X = v => mm(v);
     g.fillStyle = '#fff'; g.fillRect(0, 0, X(L.pw), X(L.ph));
@@ -142,10 +151,11 @@ export function render(root, t) {
     const SC = s.kind === 'sign' ? signCols() : null;
     const sub = [s.term, s.teacher ? `教師：${s.teacher}` : '', SC ? (s.dateMode === 'calendar' && SC[c0].bot ? `${SC[c0].bot.replace(/\(.\)/, '')}–${SC[c1 - 1].bot.replace(/\(.\)/, '')}` : `第 ${c0 + 1}–${c1} 週`) : ''].filter(Boolean).join('　');
     if (isMtg()) {
-      const info = [s.mtgWhen && `時間：${s.mtgWhen}`, s.mtgPlace && `地點：${s.mtgPlace}`, s.mtgHost && `主持人：${s.mtgHost}`].filter(Boolean).join('　　');
-      g.textAlign = 'left'; g.fillStyle = '#222'; fitFont(g, info, X(L.pw - L.m * 2 - 30), X(3.6), X(2.4), 400, F); g.fillText(info, X(L.m), X(L.m + 15));
+      const lines = mtgLines();
+      g.textAlign = 'left'; g.fillStyle = '#222';
+      lines.forEach((ln, i) => { const y = L.m + 13 + i * 5.6; ln.forEach((t, j) => { const x = L.m + j * (L.pw - L.m * 2) / 2; fitFont(g, t, X((L.pw - L.m * 2) / (ln.length) - 3), X(3.6), X(2.4), 400, F); g.fillText(t, X(x), X(y)); }); });
     } else if (sub) g.fillText(sub, X(L.pw / 2), X(L.m + 12.5));
-    g.textAlign = 'right'; g.fillStyle = '#444'; g.font = `400 ${X(3.2)}px ${F}`; g.fillText(`第 ${pno}／${total} 頁`, X(L.pw - L.m), X(L.m + (isMtg() ? 15 : 12.5)));
+    g.textAlign = 'right'; g.fillStyle = '#444'; g.font = `400 ${X(3.2)}px ${F}`; g.fillText(`第 ${pno}／${total} 頁`, X(L.pw - L.m), X(L.m + (isMtg() ? 5 : 12.5)));
     // 表格
     const top = L.m + L.headH, xs = [L.m]; L.idW.forEach(w => xs.push(xs[xs.length - 1] + w));
     const firstCell = xs[xs.length - 1], cols = c1 - c0;
@@ -218,8 +228,11 @@ export function render(root, t) {
   const mtgBox = h('div', { class: 'hidden' },
     h('div', { class: 'fields' },
       field('研習／會議名稱', h('input', { type: 'text', placeholder: '例如：115 學年度生成式 AI 教學應用研習', oninput: e => { s.mtgName = e.target.value; schedule(); } }), { wide: true }),
-      field('時間', h('input', { type: 'text', placeholder: '例如：116 年 1 月 15 日（五）13:30', oninput: e => { s.mtgWhen = e.target.value; schedule(); } })),
-      field('地點', h('input', { type: 'text', placeholder: '例如：會議室', oninput: e => { s.mtgPlace = e.target.value; schedule(); } })),
+      field('主題（選填）', h('input', { type: 'text', placeholder: '例如：生成式 AI 在美術課的應用', oninput: e => { s.mtgTopic = e.target.value; schedule(); } }), { wide: true }),
+      field('日期', h('input', { type: 'date', oninput: e => { s.mtgDate = e.target.value; schedule(); } })),
+      field('開始時間', h('input', { type: 'time', oninput: e => { s.mtgT1 = e.target.value; schedule(); } })),
+      field('結束時間', h('input', { type: 'time', oninput: e => { s.mtgT2 = e.target.value; schedule(); } })),
+      field('地點', h('input', { type: 'text', placeholder: '例如：圖書館 4F 視聽室', oninput: e => { s.mtgPlace = e.target.value; schedule(); } })),
       field('主持人／講師', h('input', { type: 'text', oninput: e => { s.mtgHost = e.target.value; schedule(); } })),
       field('簽名欄', select([['sign', '簽名'], ['inout', '簽到＋簽退'], ['time', '到達時間＋簽名']], s.mtgCols, v => { s.mtgCols = v; schedule(); })),
       field('空白列數（沒匯入名單時）', numberInput(s.mtgBlank, { min: 5, max: 2000 }, v => { if (v >= 5) { s.mtgBlank = v; schedule(); } }))),
@@ -314,9 +327,38 @@ export function render(root, t) {
       field('教師', h('input', { type: 'text', oninput: e => { s.teacher = e.target.value; schedule(); } }))),
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary', onclick: async () => { if (!s.sheets.length && !isMtg()) { toast('請先匯入名單'); return; } toast('產生中…'); await saveAsFile(() => pagesToPdf(allPages()), (isMtg() ? (s.mtgName || '研習') + '簽到表' : s.kind === 'sign' ? '簽到表' : '名條') + '.pdf'); } }, '下載 PDF…'),
-      h('button', { class: 'btn', onclick: exportXlsx }, '下載 Excel…')),
+      h('button', { class: 'btn', onclick: exportDocx }, '下載 Word（可編輯）…'), h('button', { class: 'btn', onclick: exportXlsx }, '下載 Excel…')),
     h('p', { class: 'muted', style: { fontSize: '.82rem' } }, '建議：一班 50 人時，A4 直式「每頁 25 人、每頁 6 週」簽名格約 21 × 10 mm；A3 橫式「每頁 25 人、每頁 18 週」約 18 × 10 mm。列印請選「實際大小」。'));
 
+  async function exportDocx() {
+    if (!s.sheets.length && !isMtg()) { toast('請先匯入名單'); return; }
+    const L = layout(), SC = s.kind === 'sign' ? signCols() : null, pages = [];
+    for (const sh of srcSheets()) {
+      const stu = sh.rows.slice(1), nStu = stu.length;
+      const cgs = []; for (let c = 0; c < L.nCols; c += L.per) cgs.push([c, Math.min(L.nCols, c + L.per)]);
+      const rgs = []; for (let r = 0; r < Math.max(1, nStu); r += s.perPageRows) rgs.push(r);
+      const total = cgs.length * rgs.length; let pno = 0;
+      for (const [c0, c1] of cgs) for (const r0 of rgs) {
+        pno++;
+        const cols = [...L.idCols.map((c, i) => ({ wMm: L.idW[i], head: c.n, align: /姓名|名字/.test(c.n) ? 'left' : 'center' }))];
+        for (let k = c0; k < c1; k++) cols.push({ wMm: L.cellW, head: SC ? SC[k].top : isMtg() ? MTG[s.mtgCols][k] : blankHeads()[k], sub: SC && s.dateMode !== 'none' ? SC[k].bot : '' });
+        cols.push({ wMm: s.remarkW, head: '備註' });
+        const rows = [];
+        for (let r = 0; r < s.perPageRows; r++) {
+          const row = stu[r0 + r];
+          if (!row) { rows.push([]); continue; }
+          rows.push([...L.idCols.map(c => ({ t: cellVal(c, row, sh), bold: c.i < 0, color: c.i < 0 ? '1F5F99' : null, small: c.i < 0 })),
+            ...Array.from({ length: c1 - c0 }, (_, j) => s.kind === 'sign' && isDuty(nStu, r0 + r, c0 + j) ? { mark: '值日 □' } : {}), {}]);
+        }
+        const lines = isMtg() ? mtgLines() : [[pageSub(SC, c0, c1) || ' ']];
+        pages.push({ title: pageTitle(sh), lines, corner: `第 ${pno}／${total} 頁`, cols, rows, rowHMm: L.rowH * 0.97, headHMm: L.colHeadH });
+      }
+    }
+    toast('產生 Word 中…');
+    const { makeTableDocx } = await import('../core/docx-table.js');
+    await saveAsFile(() => makeTableDocx(pages, { wMm: L.pw, hMm: L.ph, mMm: L.m, font: s.font }), fileBase() + '.docx');
+  }
+  const fileBase = () => isMtg() ? (s.mtgName || '研習') + '簽到表' : s.kind === 'sign' ? '簽到表' : '名條';
   async function exportXlsx() {
     if (!s.sheets.length && !isMtg()) { toast('請先匯入名單'); return; }
     const L = layout();
