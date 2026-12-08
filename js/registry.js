@@ -54,9 +54,9 @@ export const TOOLS = [
   { id: 'idphoto', cat: 'teach', icon: 'user', title: '證件照工具', desc: '一吋、兩吋裁切，指定 KB，4×6 排版列印', keywords: '大頭照 證件照 一吋 兩吋 備審', status: R, module: 'idphoto' },
   { id: 'print-size', cat: 'teach', icon: 'ruler', title: '印刷尺寸與色彩換算', desc: 'A0–A6、公分英吋像素、DPI、色碼互轉', keywords: 'A4 A3 dpi 解析度 cmyk rgb hex 尺寸', status: R, module: 'print-size' },
   // 影音
-  { id: 'video-compress', cat: 'media', icon: 'video', title: '影片壓縮與轉檔', desc: 'MP4 壓縮、格式轉換、裁切', status: P, phase: 3 },
-  { id: 'gif', cat: 'media', icon: 'film', title: '影片轉 GIF', desc: 'GIF 製作與壓縮', status: P, phase: 3 },
-  { id: 'audio', cat: 'media', icon: 'music', title: '擷取音訊／音訊轉檔', desc: 'MP3、WAV 等', status: P, phase: 3 },
+  { id: 'video-compress', cat: 'media', icon: 'video', title: '影片壓縮與轉檔', desc: '大影片變小、轉 MP4、剪一段、旋轉、去聲音', keywords: '影片 壓縮 mp4 mov iphone 轉檔 剪輯 剪片 旋轉 webm', status: R, module: 'video-compress' },
+  { id: 'gif', cat: 'media', icon: 'film', title: '影片轉 GIF', desc: '選一段影片做成 GIF 動圖', keywords: 'gif 動圖 影片 簡報 貼圖', status: R, module: 'gif' },
+  { id: 'audio', cat: 'media', icon: 'music', title: '擷取音訊／音訊轉檔', desc: '影片取出聲音，MP3、M4A、WAV 互轉、剪一段', keywords: '音訊 聲音 mp3 wav m4a 錄音 配樂 擷取 轉檔', status: R, module: 'audio' },
   // 隱私
   { id: 'mosaic', cat: 'privacy', icon: 'blur', title: '馬賽克與個資遮蔽', desc: '框選後馬賽克、模糊或色塊遮蔽', keywords: '馬賽克 模糊 遮蔽 個資 打碼', status: R, module: 'mosaic' },
 ];
