@@ -464,3 +464,23 @@ label.check.sens { color: #a4520a; }
 .cl-slot.empty { border-style: dashed; color: #888; }
 .cl-draw { background: #f3f8fd; border: 1px solid #cfe2f3; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
 .cl-draw ol { columns: 4 120px; margin: 6px 0 0; padding-left: 1.6em; font-size: .9rem; }
+.sg-lib { display: flex; flex-wrap: wrap; gap: 8px; }
+.sg-thumb { position: relative; border: 1px solid var(--line, #d9e2e9); border-radius: 8px; background: #fff repeating-conic-gradient(#f3f5f7 0 25%, #fff 0 50%) 0 0/12px 12px; padding: 4px; }
+.sg-thumb img { display: block; height: 48px; max-width: 150px; object-fit: contain; cursor: pointer; }
+.sg-x { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #555; color: #fff; cursor: pointer; line-height: 1; }
+.sg-stagebox { margin-top: 10px; background: #e9edf2; border-radius: 8px; padding: 10px; overflow: auto; display: flex; justify-content: center; }
+.sg-stage { position: relative; box-shadow: 0 2px 10px rgba(15,34,54,.18); background: #fff; flex: none; }
+.sg-page { display: block; }
+.sg-item { position: absolute; touch-action: none; cursor: move; outline: 1px dashed rgba(31,127,209,.5); }
+.sg-item.on { outline: 2px solid #1f7fd1; }
+.sg-item img { width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; }
+.sg-del { position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: #c0392b; color: #fff; cursor: pointer; display: none; }
+.sg-rs { position: absolute; right: -9px; bottom: -9px; width: 18px; height: 18px; border-radius: 50%; background: #1f7fd1; border: 2px solid #fff; cursor: nwse-resize; display: none; }
+.sg-item.on .sg-del, .sg-item.on .sg-rs { display: block; }
+.sg-ov { position: fixed; inset: 0; z-index: 1000; background: rgba(10,20,30,.55); display: flex; align-items: center; justify-content: center; padding: 10px; }
+.sg-box { background: #fff; border-radius: 14px; width: min(900px, 100%); height: min(560px, 100%); display: flex; flex-direction: column; padding: 10px; gap: 8px; }
+.sg-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+.sg-padwrap { position: relative; flex: 1; border: 1px solid #c9d4de; border-radius: 10px; background: #fff; min-height: 160px; }
+.sg-pad { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; z-index: 1; }
+.sg-line { position: absolute; left: 8%; right: 8%; bottom: 28%; border-bottom: 1.5px dashed #c5ced6; }
+.sg-hint { position: absolute; left: 10px; bottom: 6px; font-size: .78rem; color: #aab; }

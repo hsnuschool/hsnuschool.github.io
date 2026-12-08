@@ -36,6 +36,7 @@ export const TOOLS = [
   { id: 'img-to-pdf', cat: 'pdf', icon: 'pdf', title: '圖片合併為 PDF', desc: '多張照片或作品合成一份 PDF', keywords: '照片 作品集 掃描', status: R, module: 'image-to-pdf' },
   { id: 'pdf-pages', cat: 'pdf', icon: 'rotate', title: 'PDF 頁面整理', desc: '看縮圖拖曳排序、旋轉、刪除頁面', keywords: '排序 旋轉 刪頁 順序', status: R, module: 'pdf-pages' },
   { id: 'pdf-number', cat: 'pdf', icon: 'hash', title: 'PDF 加頁碼／浮水印', desc: '頁碼、中文文字或 Logo 浮水印，可批次', keywords: '頁碼 浮水印 logo', status: R, module: 'pdf-number' },
+  { id: 'pdf-sign', cat: 'pdf', icon: 'pdf', title: 'PDF 加簽名', desc: '手機手寫簽名、上傳簽名或圖片、文字日期，拖曳擺放', keywords: 'pdf 簽名 簽章 手寫 簽署 印章 蓋章 sign 電子簽名 圖片', status: R, module: 'pdf-sign' },
   { id: 'pdf-text', cat: 'pdf', icon: 'text', title: 'PDF 文字擷取與 OCR', desc: '取出 PDF 文字，掃描檔自動 OCR，存 TXT／Word', keywords: 'pdf 文字 擷取 複製 ocr 掃描 辨識 word txt', status: R, module: 'pdf-text' },
   // Office
   { id: 'pptx-compress', cat: 'office', icon: 'slides', title: 'PowerPoint 簡報壓縮', desc: '壓縮內嵌圖片，壓縮後仍可編輯', keywords: 'pptx ppt 簡報 投影片 縮小', status: R, module: 'pptx-compress' },
