@@ -384,3 +384,23 @@ mark { background: #ffe58a; color: #111; border-radius: 2px; padding: 0 1px; }
 .media-preview { display: block; width: 100%; max-height: 52vh; background: #000; border-radius: 8px; }
 .range-picker .row { gap: 8px; }
 .text-out { width: 100%; min-height: 260px; margin-top: 10px; font: 15px/1.7 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; }
+.bg-view { display: block; max-width: 100%; touch-action: none; background: repeating-conic-gradient(#d9dee5 0 25%, #fff 0 50%) 0 0/18px 18px; }
+.chip-color { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
+.chip-color:hover { outline: 2px solid #c0392b; }
+
+/* 首頁：加到主畫面 */
+.install-card { margin: 0 0 22px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: var(--accent-soft); border-radius: var(--radius); padding: 14px 18px; }
+.install-card summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.install-card summary::-webkit-details-marker { display: none; }
+.install-card summary::after { content: '收起 ▴'; margin-left: auto; font-size: .82rem; color: var(--accent); }
+.install-card:not([open]) summary::after { content: '看做法 ▾'; }
+.install-title { font-weight: 700; font-size: 1.02rem; }
+.install-sub { font-size: .86rem; }
+.install-card[open] > div { margin-top: 12px; }
+.install-steps { margin: 6px 0 0; padding-left: 1.3em; line-height: 1.8; font-size: .93rem; }
+.install-grid { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: start; }
+.install-qr-box { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.install-qr { width: 132px; height: 132px; image-rendering: pixelated; border-radius: 8px; border: 1px solid var(--line); }
+.install-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .install-grid, .install-cols { grid-template-columns: 1fr; } }
+.ico-share { display: inline-block; border: 1.5px solid currentColor; border-radius: 3px; padding: 0 3px; font-size: .8em; line-height: 1.2; }

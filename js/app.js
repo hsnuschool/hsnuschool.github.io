@@ -1,8 +1,11 @@
 // 首頁、路由、收藏、最近使用、深色模式
 import { h, toast } from './core/ui.js';
 import { CATEGORIES, TOOLS, ICONS } from './registry.js';
+import { encodeQR } from './core/qr-encoder.js';
 
 const main = document.getElementById('main');
+let deferredInstall = null;
+const installBtn = document.getElementById('installBtn');
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('hsnu-' + k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('hsnu-' + k, JSON.stringify(v)); } catch { } },
@@ -67,9 +70,50 @@ function renderHome(query = '') {
         h('div', {}, h('b', {}, '0'), h('span', {}, '個檔案上傳')),
         h('div', {}, h('b', {}, '免費'), h('span', {}, '無廣告、無追蹤'))),
       h('div', { class: 'search' }, h('span', { html: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' }), input, h('kbd', {}, '/'))),
+    installCard(),
     h('div', { class: 'home' }, h('nav', { class: 'catnav', id: 'catnav', 'aria-label': '工具分類' }), h('div', { id: 'results' })),
   );
   renderResults(query);
+}
+
+// 首頁：加到手機主畫面的說明（已安裝或收起後只留一行）
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function installCard() {
+  if (isStandalone()) return null;
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua), mobile = ios || android;
+  const inApp = /Line\/|FBAN|FBAV|Instagram/i.test(ua);
+  const site = 'https://hsnuschool.github.io/';
+  const steps = {
+    ios: ['用 <b>Safari</b> 打開本站（LINE 裡點開的請先按右下角「⋯」→「用 Safari 開啟」）', '按下方的 <b>分享</b> 按鈕 <span class="ico-share">⬆︎</span>（方框加向上箭頭）', '往下滑，點 <b>加入主畫面</b>，再按右上角 <b>新增</b>'],
+    android: ['用 <b>Chrome</b> 打開本站（LINE 裡點開的請先按右上角「⋮」→「用預設瀏覽器開啟」）', '按右上角 <b>⋮</b> 選單', '點 <b>安裝應用程式</b> 或 <b>加到主畫面</b>'],
+  };
+  const list = arr => h('ol', { class: 'install-steps' }, arr.map(t => h('li', { html: t })));
+  const qr = (() => {
+    const q = encodeQR(site), n = q.size + 4, c = document.createElement('canvas'), k = 4;
+    c.width = c.height = n * k; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#0f2236';
+    q.modules.forEach((row, y) => row.forEach((b, x) => { if (b) g.fillRect((x + 2) * k, (y + 2) * k, k, k); }));
+    c.className = 'install-qr'; c.setAttribute('aria-label', '本站網址 QR Code'); return c;
+  })();
+  const installNow = h('button', { class: 'btn primary hidden', onclick: () => installBtn && installBtn.click() }, '立即安裝');
+  if (deferredInstall) installNow.classList.remove('hidden');
+  window.addEventListener('beforeinstallprompt', () => installNow.classList.remove('hidden'), { once: true });
+  const body = mobile
+    ? h('div', {}, inApp ? h('p', { class: 'warn-text' }, '你現在是在 LINE／Facebook 裡面開的網頁，請先用手機的瀏覽器開啟，才能加到主畫面。') : null, list(ios ? steps.ios : steps.android), installNow)
+    : h('div', { class: 'install-grid' },
+        h('div', { class: 'install-qr-box' }, qr, h('small', {}, '用手機相機掃描')),
+        h('div', {}, h('p', { style: { margin: '0 0 6px' } }, '用手機掃左邊的 QR Code 打開本站，再依手機照做：'),
+          h('div', { class: 'install-cols' },
+            h('div', {}, h('b', {}, 'iPhone／iPad'), list(steps.ios)),
+            h('div', {}, h('b', {}, 'Android'), list(steps.android))),
+          h('p', { class: 'muted', style: { fontSize: '.85rem', margin: '6px 0 0' } }, '電腦也可以安裝：Chrome／Edge 網址列右側的「安裝」圖示，或右上角的安裝按鈕。'), installNow));
+  const open = !store.get('installHidden', false);
+  const card = h('details', { class: 'install-card', open },
+    h('summary', {}, h('span', { class: 'install-title' }, '📱 把百寶箱放到手機桌面'), h('span', { class: 'muted install-sub' }, '像 App 一樣一點就開，離線也能用大部分工具')),
+    body);
+  card.addEventListener('toggle', () => store.set('installHidden', !card.open));
+  return card;
 }
 
 function renderResults(query) {
@@ -179,8 +223,6 @@ const inFrame = (() => { try { return window.self !== window.top; } catch { retu
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !inFrame) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
-let deferredInstall = null;
-const installBtn = document.getElementById('installBtn');
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; installBtn && installBtn.classList.remove('hidden'); });
 installBtn && installBtn.addEventListener('click', async () => {
   if (!deferredInstall) { location.hash = '#about'; return; }
