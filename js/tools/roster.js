@@ -6,7 +6,7 @@ import { makeCanvas, releaseCanvas } from '../core/image.js';
 import { mm, pagesToPdf, fitFont, FONTS } from '../core/printsheet.js';
 
 const SENSITIVE = /特殊|特教|身障|身心|障礙|原住民|原民|族別|族籍|低收|中低|清寒|弱勢|身分|身份|證號|身分證|電話|手機|地址|住址|生日|出生|家長|監護|緊急|健康|病|輔導|IEP|備註/i;
-const ID_COLS = /座號|學號|姓名|名字|班級|號碼|編號/;
+const ID_COLS = /座號|學號|姓名|名字|班級|號碼|編號|職務|幹部/;
 const SAMPLE = `座號\t姓名\t身分別\t備註
 1\t王小明\t\t
 2\t林小華\t原住民\t
@@ -17,7 +17,7 @@ const SAMPLE = `座號\t姓名\t身分別\t備註
 export function render(root, t) {
   const s = {
     sheets: [], kind: 'sign', weeks: 18, perPageWeeks: 6, perPageRows: 25, paper: 'a4p', start: '', end: '', dateMode: 'blank', days: new Set(), skip: new Set(), extra: new Set(), title: '', course: '', teacher: '', term: '',
-    blankCols: 6, blankHead: '', mtgName: '', mtgWhen: '', mtgPlace: '', mtgHost: '', mtgCols: 'sign', mtgBlank: 40, remarkW: 26, nameW: 24, font: 'sans', pi: 0, show: {},
+    blankCols: 6, blankHead: '', mtgName: '', mtgWhen: '', mtgPlace: '', mtgHost: '', mtgCols: 'sign', mtgBlank: 40, roleCol: false, roles: {}, duty: false, dutyN: 2, dutyStart: 1, remarkW: 26, nameW: 24, font: 'sans', pi: 0, show: {},
   };
   if (t.id === 'meeting-sign') s.kind = 'meeting';
   root.append(toolHeader(t, { extra: '匯入班級名單（Excel 可多個分頁，一頁一班），產生 18 週上課簽到表、會議／活動簽到表或空白名條，自動分頁、簽名格夠大，最後留備註欄。特殊身分等欄位預設隱藏，不會印出；名單只在你的電腦上處理。' }));
@@ -42,7 +42,7 @@ export function render(root, t) {
     s.show = {};
     head.forEach((name, i) => { s.show[name] = ID_COLS.test(name) && !SENSITIVE.test(name) && !/班級/.test(name); });
     if (!Object.values(s.show).some(Boolean)) s.show[head[0]] = true;
-    renderCols(); s.pi = 0;
+    renderCols(); renderRoles(); s.pi = 0;
     const n = s.sheets.reduce((a, x) => a + x.rows.length - 1, 0), big = Math.max(...s.sheets.map(x => x.rows.length - 1));
     sheetInfo.textContent = `${s.sheets.length} 個班級（${s.sheets.map(x => x.name).join('、')}），共 ${n} 人；最多一班 ${big} 人`;
     schedule();
@@ -71,7 +71,8 @@ export function render(root, t) {
     const [pw, ph] = PAPER[s.paper], m = 10, headH = s.kind === 'meeting' ? 24 : 20, colHeadH = s.kind === 'sign' && s.dateMode !== 'none' ? 13 : 10;
     const head = srcSheets()[0].rows[0];
     const idCols = head.map((n, i) => ({ n, i })).filter(c => s.show[c.n] ?? (!s.sheets.length && (ID_COLS.test(c.n) || /單位|處室|職稱/.test(c.n))));
-    const idW = idCols.map(c => (/姓名|名字/.test(c.n) ? s.nameW : /座號|號碼|編號/.test(c.n) ? 12 : /單位|處室/.test(c.n) ? 30 : 20));
+    if (s.kind === 'sign' && s.roleCol) { const ni = idCols.findIndex(c => /姓名|名字/.test(c.n)); idCols.splice(ni < 0 ? idCols.length : ni + 1, 0, { n: '職務', i: -1 }); }
+    const idW = idCols.map(c => (c.i < 0 ? 19 : /姓名|名字/.test(c.n) ? s.nameW : /座號|號碼|編號/.test(c.n) ? 12 : /單位|處室/.test(c.n) ? 30 : 20));
     const nCols = s.kind === 'sign' ? signCols().length : isMtg() ? MTG[s.mtgCols].length : s.blankCols;
     const per = Math.max(1, Math.min(s.kind === 'sign' ? s.perPageWeeks : nCols, nCols));
     const wAvail = pw - m * 2 - idW.reduce((a, b) => a + b, 0) - s.remarkW;
@@ -104,15 +105,31 @@ export function render(root, t) {
   }
   const blankHeads = () => { const custom = s.blankHead.split(/[,，、\s]+/).filter(Boolean); return Array.from({ length: s.blankCols }, (_, k) => custom[k] || ''); };
 
+  // 幹部（依班級分頁，填座號或姓名）
+  const ROLES = [['班長', '班長'], ['風紀股長', '風紀'], ['總務股長', '總務'], ['小老師', '小老師']];
+  function roleOf(sheet, row) {
+    const R0 = s.roles[sheet.name]; if (!R0) return '';
+    const head = sheet.rows[0], si = head.findIndex(x => /座號|號碼/.test(x)), ni = head.findIndex(x => /姓名|名字/.test(x));
+    const out = [];
+    for (const [k, short] of ROLES) {
+      const list = String(R0[k] || '').split(/[,，、\s]+/).filter(Boolean);
+      if (list.some(v => (si >= 0 && v !== '' && Number(v) === Number(row[si]) && row[si] !== '') || (ni >= 0 && v === row[ni]))) out.push(short);
+    }
+    if (R0.other) for (const pair of String(R0.other).split(/[;；\n]+/)) { const [name, who] = pair.split(/[:：]/); if (name && who && who.split(/[,，、\s]+/).some(v => v && ((si >= 0 && Number(v) === Number(row[si])) || (ni >= 0 && v === row[ni])))) out.push(name.trim()); }
+    return out.join('、');
+  }
+  const cellVal = (c, row, sheet) => c.i < 0 ? roleOf(sheet, row) : (row[c.i] || '');
+  // 值日生：每一欄（每週／每次）輪 dutyN 人，從第 dutyStart 位開始依名單順序
+  const isDuty = (n, idx, k) => { if (!s.duty || !n) return false; const st = ((s.dutyStart - 1 + k * s.dutyN) % n + n) % n; return ((idx - st) % n + n) % n < Math.min(s.dutyN, n); };
   function pagesFor(sheet) {
     const L = layout(), students = sheet.rows.slice(1), out = [];
     const colGroups = []; for (let c = 0; c < L.nCols; c += L.per) colGroups.push([c, Math.min(L.nCols, c + L.per)]);
     const rowGroups = []; for (let r = 0; r < Math.max(1, students.length); r += s.perPageRows) rowGroups.push([r, Math.min(students.length, r + s.perPageRows)]);
     const total = colGroups.length * rowGroups.length; let pno = 0;
-    for (const cg of colGroups) for (const rg of rowGroups) { pno++; const n = pno; out.push({ wMm: L.pw, hMm: L.ph, draw: g => drawPage(g, L, sheet, students.slice(rg[0], rg[1]), cg, n, total) }); }
+    for (const cg of colGroups) for (const rg of rowGroups) { pno++; const n = pno; out.push({ wMm: L.pw, hMm: L.ph, draw: g => drawPage(g, L, sheet, students.slice(rg[0], rg[1]), cg, n, total, rg[0], students.length) }); }
     return out;
   }
-  function drawPage(g, L, sheet, rows, [c0, c1], pno, total) {
+  function drawPage(g, L, sheet, rows, [c0, c1], pno, total, r0 = 0, nStu = 0) {
     const F = FONTS[s.font], X = v => mm(v);
     g.fillStyle = '#fff'; g.fillRect(0, 0, X(L.pw), X(L.ph));
     g.fillStyle = '#111'; g.textBaseline = 'middle';
@@ -153,7 +170,13 @@ export function render(root, t) {
       const y = top + L.colHeadH + r * L.rowH, row = rows[r];
       if (r % 2 === 1) { g.fillStyle = '#f6f8fa'; g.fillRect(X(L.m), X(y), X(xs[xs.length - 1] - L.m), X(L.rowH)); }
       if (!row) continue;
-      L.idCols.forEach((c, i) => { g.fillStyle = '#111'; g.textAlign = /姓名|名字/.test(c.n) ? 'left' : 'center'; fitFont(g, row[c.i] || '', X(L.idW[i] - 2.5), X(fs), X(2.2), 400, F); g.fillText(row[c.i] || '', g.textAlign === 'left' ? X(xs[i] + 1.5) : X((xs[i] + xs[i + 1]) / 2), X(y + L.rowH / 2)); });
+      L.idCols.forEach((c, i) => { const v = cellVal(c, row, sheet); g.fillStyle = c.i < 0 ? '#1f5f99' : '#111'; g.textAlign = /姓名|名字/.test(c.n) ? 'left' : 'center'; fitFont(g, v, X(L.idW[i] - 2.5), X(c.i < 0 ? fs * 0.8 : fs), X(1.8), c.i < 0 ? 700 : 400, F); g.fillText(v, g.textAlign === 'left' ? X(xs[i] + 1.5) : X((xs[i] + xs[i + 1]) / 2), X(y + L.rowH / 2)); });
+      if (s.kind === 'sign' && s.duty) for (let k = c0; k < c1; k++) if (isDuty(nStu, r0 + r, k)) {
+        const x0 = xs[L.idCols.length + k - c0], ds = Math.min(2.6, L.rowH * 0.3);
+        g.fillStyle = '#fff3cd'; g.fillRect(X(x0 + 0.4), X(y + 0.4), X(ds * 4.2), X(ds * 1.5));
+        g.fillStyle = '#8a5a00'; g.textAlign = 'left'; g.font = `700 ${X(ds)}px ${F}`; g.fillText('值日', X(x0 + 0.8), X(y + 0.4 + ds * 0.78));
+        g.strokeStyle = '#8a5a00'; g.lineWidth = X(0.2); g.strokeRect(X(x0 + 0.8 + ds * 2.3), X(y + 0.4 + ds * 0.3), X(ds * 0.95), X(ds * 0.95));
+      }
     }
     // 格線
     g.strokeStyle = '#333'; g.lineWidth = X(0.25);
@@ -213,6 +236,27 @@ export function render(root, t) {
     h('div', { class: 'field' }, h('span', {}, '每週上課日（可複選）'), dayBtns),
     calInfo, calGrid);
   signBox.append(calBox);
+  // 幹部與值日生
+  const roleEd = h('div', {});
+  function renderRoles() {
+    roleEd.innerHTML = '';
+    if (!s.roleCol) return;
+    const shs = srcSheets();
+    roleEd.append(h('p', { class: 'muted', style: { fontSize: '.82rem', margin: '4px 0' } }, '填座號（或姓名），多人用逗號分開，例如小老師「8, 21」。「其他職務」寫法：衛生股長:12；學藝股長:30'));
+    shs.forEach(sh => {
+      const R0 = s.roles[sh.name] || (s.roles[sh.name] = {});
+      roleEd.append(h('div', { class: 'fields', style: { marginBottom: '6px' } },
+        shs.length > 1 ? h('div', { class: 'field', style: { gridColumn: '1 / -1' } }, h('b', {}, sh.name)) : '',
+        ...ROLES.map(([k]) => field(k, h('input', { type: 'text', value: R0[k] || '', placeholder: '座號', oninput: e => { R0[k] = e.target.value; schedule(); } }))),
+        field('其他職務', h('input', { type: 'text', value: R0.other || '', placeholder: '衛生股長:12；學藝股長:30', oninput: e => { R0.other = e.target.value; schedule(); } }), { wide: true })));
+    });
+  }
+  const dutyF = h('div', { class: 'fields hidden' },
+    field('每次幾位值日生', numberInput(s.dutyN, { min: 1, max: 10 }, v => { if (v > 0) { s.dutyN = v; schedule(); } })),
+    field('從名單第幾位開始', numberInput(s.dutyStart, { min: 1, max: 99 }, v => { if (v > 0) { s.dutyStart = v; schedule(); } })));
+  signBox.append(h('h4', { style: { margin: '16px 0 6px' } }, '幹部與值日生'),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: e => { s.roleCol = e.target.checked; renderRoles(); schedule(); } }), ' 加上「職務」欄（班長、風紀股長、總務股長、小老師…）'), roleEd,
+    h('label', { class: 'check', style: { display: 'block', marginTop: '6px' } }, h('input', { type: 'checkbox', onchange: e => { s.duty = e.target.checked; dutyF.classList.toggle('hidden', !e.target.checked); schedule(); } }), ' 排值日生（依名單順序輪流，簽名格左上角印「值日 □」可打勾檢核）'), dutyF);
   function renderCal() {
     dayBtns.querySelectorAll('.chip').forEach(b => b.classList.toggle('on', s.days.has(+b.dataset.d)));
     calGrid.innerHTML = '';
@@ -272,7 +316,7 @@ export function render(root, t) {
     const L = layout();
     const sheets = srcSheets().map(sh => {
       const idCols = L.idCols, cols = s.kind === 'sign' ? signCols().map(c => c.top + (s.dateMode === 'calendar' && c.bot ? ' ' + c.bot : '')) : isMtg() ? MTG[s.mtgCols] : blankHeads().map((x, k) => x || `欄${k + 1}`);
-      return { name: (s.title || sh.name).slice(0, 31), rows: [[...idCols.map(c => c.n), ...cols, '備註'], ...sh.rows.slice(1).map(r => [...idCols.map(c => r[c.i]), ...cols.map(() => ''), ''])] };
+      return { name: (s.title || sh.name).slice(0, 31), rows: [[...idCols.map(c => c.n), ...cols, '備註'], ...sh.rows.slice(1).map((r, ri, all) => [...idCols.map(c => cellVal(c, r, sh)), ...cols.map((_, k) => s.kind === 'sign' && isDuty(all.length, ri, k) ? '值日 □' : ''), ''])] };
     });
     await saveAsFile(() => makeXlsx(sheets), (isMtg() ? (s.mtgName || '會議') + '簽到表' : s.kind === 'sign' ? '簽到表' : '名條') + '.xlsx');
   }
