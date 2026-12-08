@@ -23,6 +23,7 @@ export const TOOLS = [
   { id: 'img-crop', cat: 'img', icon: 'crop', title: '圖片裁切／旋轉', desc: '自由裁切、比例裁切、旋轉翻轉，可批次', keywords: '剪裁 轉向 鏡像', status: R, module: 'image-crop' },
   { id: 'collage', cat: 'img', icon: 'grid', title: '圖片拼貼與作品排版', desc: '等高排列、瀑布流、網格拼貼，作品集頁面 PDF、長圖', keywords: '拼貼 拼圖 長圖 截圖 作品集 備審 縮圖 排版 瀑布流 IG 簡報', status: R, module: 'collage' },
   { id: 'palette', cat: 'img', icon: 'drop', title: '色票擷取與配色', desc: '從圖片取主色、點選取色、配色建議', keywords: '顏色 配色 取色 色碼 色票', status: R, module: 'palette' },
+  { id: 'beauty', cat: 'img', icon: 'magic', title: '照片美膚', desc: '磨皮、提亮、膚色調整、去痘斑，保留自然紋理', keywords: '美膚 美顏 磨皮 去痘 美白 修圖 人像 自拍 皮膚', status: R, module: 'beauty' },
   { id: 'bg-simple', cat: 'img', icon: 'magic', title: '圖片去背（白底／單色背景）', desc: '白紙上的作品、單色背景一鍵去背，筆刷修補，透明 PNG', keywords: '去背 透明 png 背景 白底 作品 去除背景 摳圖', status: R, module: 'bg-simple' },
   { id: 'bg-remove', cat: 'img', icon: 'magic', title: 'AI 圖片去背', desc: '人像、複雜背景（需要 AI 模型，評估中）', status: P, phase: 3 },
   // 浮水印

@@ -406,3 +406,4 @@ mark { background: #ffe58a; color: #111; border-radius: 2px; padding: 0 1px; }
 .ico-share { display: inline-block; border: 1.5px solid currentColor; border-radius: 3px; padding: 0 3px; font-size: .8em; line-height: 1.2; }
 .warn-box { border-color: color-mix(in srgb, #d99a00 55%, var(--line)); background: color-mix(in srgb, #d99a00 9%, var(--surface)); }
 .warn-box ul { margin: 6px 0 0; padding-left: 1.2em; font-size: .9rem; line-height: 1.7; }
+.beauty-view { display: block; max-width: 100%; touch-action: none; cursor: crosshair; }
