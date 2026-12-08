@@ -36,6 +36,7 @@ export function render(root, t) {
     mode: 'justified', canvas: '4:3', cols: 0, gapPct: 1.2, marginPct: 3.5, cellAspect: '1', fit: 'cover',
     bgType: 'solid', bg: '#ffffff', bg2: '#dcefff', radius: 0, frame: 0, frameColor: '#ffffff', shadow: false,
     title: '', subtitle: '', font: 'sans', align: 'center', caption: 'none',
+    tpPos: 'none', tpBody: '', tpRatio: 34, tpSize: 100, tpTint: true,
     paper: 'a4p', perPage: '3x4', pf: 'a4p', pfFooter: '', dir: 'v', interact: 'swap',
   };
   let order = [];
@@ -87,7 +88,15 @@ export function render(root, t) {
       field('副標題', h('input', { type: 'text', placeholder: '例如：2026.12.20–12.27｜附中藝廊', oninput: e => { s.subtitle = e.target.value; debounce(); } }), { wide: true }),
       field('字型', select([['sans', '黑體'], ['serif', '明體'], ['kai', '楷體'], ['en', '襯線（英文）']], s.font, v => { s.font = v; rr(); })),
       field('對齊', select([['center', '置中'], ['left', '靠左']], s.align, v => { s.align = v; rr(); })),
-      field('作品標籤', select([['none', '不顯示'], ['title', '作品名稱'], ['both', '作品名稱＋作者／媒材']], s.caption, v => { s.caption = v; rr(); }))));
+      field('作品標籤', select([['none', '不顯示'], ['title', '作品名稱'], ['both', '作品名稱＋作者／媒材']], s.caption, v => { s.caption = v; rr(); }))),
+    h('h3', { style: { marginTop: '18px' } }, '文字說明欄'),
+    h('div', { class: 'fields' },
+      field('位置', select([['none', '不加'], ['left', '左邊'], ['right', '右邊'], ['top', '上方'], ['bottom', '下方']], s.tpPos, v => { s.tpPos = v; rr(); })),
+      h('div', { class: 'field' }, h('span', {}, '說明欄大小'), rangeInput(s.tpRatio, 15, 60, 1, v => { s.tpRatio = v; rr(); }, v => v + '%')),
+      h('div', { class: 'field' }, h('span', {}, '文字大小'), rangeInput(s.tpSize, 60, 160, 5, v => { s.tpSize = v; rr(); }, v => v + '%')),
+      h('div', { class: 'field' }, h('span', {}, ' '), checkbox('說明欄淡色底', s.tpTint, v => { s.tpTint = v; rr(); })),
+      field('創作說明', h('textarea', { rows: 5, placeholder: '寫下創作理念或展覽說明；上方的「標題」「副標題」會一起放進說明欄', oninput: e => { s.tpBody = e.target.value; debounce(); } }), { wide: true })),
+    h('p', { class: 'muted', style: { fontSize: '.82rem', margin: '6px 0 0' } }, '開啟說明欄時，標題與副標題會移到說明欄裡；文字太多時會自動縮小。適用等高排列、瀑布流、整齊網格、一大多小。'));
 
   const modeSel = select([['justified', '等高排列（推薦・不裁切）'], ['masonry', '瀑布流（不裁切）'], ['grid', '整齊網格'], ['feature', '一大多小'], ['sheet', '作品總覽 PDF'], ['portfolio', '作品集頁面 PDF'], ['long', '長圖拼接']], s.mode, v => { s.mode = v; page = 0; selected = null; syncFields(); rr(); });
   const settings = h('div', { class: 'panel' }, h('h3', {}, '版型'), modeSel, modeHelp, layoutFields, styleBox);
@@ -183,9 +192,10 @@ export function render(root, t) {
   }
 
   // ─── 版面計算 ───
+  const panelOn = () => s.tpPos !== 'none' && ['justified', 'masonry', 'grid', 'feature'].includes(s.mode);
   function frameOpts(W) {
     const gap = W * s.gapPct / 100, side = W * s.marginPct / 100;
-    const titleH = s.title ? W * 0.05 : 0, subH = s.subtitle ? W * 0.026 : 0;
+    const titleH = s.title && !panelOn() ? W * 0.05 : 0, subH = s.subtitle && !panelOn() ? W * 0.026 : 0;
     const top = side + titleH + subH + (titleH || subH ? Math.max(gap, W * 0.015) : 0);
     const capH = s.caption === 'none' ? 0 : W * (s.caption === 'both' ? 0.044 : 0.026);
     return { W, top, bottom: side, side, gap, capH, titleH, subH };
@@ -210,13 +220,62 @@ export function render(root, t) {
     }
     const cv = CANVAS[s.canvas] || CANVAS.auto;
     const W = cv.size ? cv.size[0] : 3000, H = cv.size ? cv.size[1] : null;
-    const o = { ...frameOpts(W), H };
+    // 文字說明欄：放在左／右／上／下，圖片區域相對縮小
+    const pos = panelOn() ? s.tpPos : 'none', side = W * s.marginPct / 100;
+    let aW = W, aH = H, panel = null;
+    if (pos === 'left' || pos === 'right') { const pw = Math.round(W * s.tpRatio / 100); aW = W - pw; panel = { x: pos === 'left' ? 0 : aW, y: 0, w: pw, h: H }; }
+    else if (pos === 'top' || pos === 'bottom') {
+      const ph = H ? Math.round(H * s.tpRatio / 100) : Math.round(measurePanelH(W)); if (H) aH = H - ph; panel = { x: 0, y: 0, w: W, h: ph };
+    }
+    const o = { ...frameOpts(W), W: aW, H: aH };
+    if (pos === 'left') o.side = side; // 與說明欄之間保留間距
     let L;
     if (s.mode === 'justified') L = LY.justified(asps, o);
     else if (s.mode === 'masonry') L = LY.masonry(asps, { ...o, cols: s.cols });
     else if (s.mode === 'grid') L = LY.grid(asps, { ...o, cols: s.cols, cellAspect: Number(s.cellAspect) });
     else L = LY.feature(asps, o);
-    return [{ ...L, o }];
+    if (!panel) return [{ ...L, o }];
+    const dx = pos === 'left' ? panel.w : 0, dy = pos === 'top' ? panel.h : 0;
+    const totalH = H || L.H + panel.h;
+    if (pos === 'left' || pos === 'right') panel.h = totalH;
+    if (pos === 'bottom') panel.y = totalH - panel.h;
+    L.cells = L.cells.map(c => ({ ...c, x: c.x + dx, y: c.y + dy }));
+    return [{ ...L, W, H: totalH, o: { ...o, W }, panel }];
+  }
+
+  // ─── 文字說明欄 ───
+  const tpFonts = W => { const k = s.tpSize / 100; return { head: W * 0.034 * k, sub: W * 0.02 * k, body: W * 0.019 * k }; };
+  function panelLines(g, w, sizes) {
+    const font = FONTS[s.font], out = [];
+    if (s.title) { g.font = `700 ${sizes.head}px ${font}`; LY.wrapText(g, s.title, w).forEach(t => out.push({ t, size: sizes.head, w: 700, lh: 1.3 })); }
+    if (s.subtitle) { g.font = `400 ${sizes.sub}px ${font}`; LY.wrapText(g, s.subtitle, w).forEach(t => out.push({ t, size: sizes.sub, w: 400, lh: 1.5, alpha: 0.7 })); }
+    if ((s.title || s.subtitle) && s.tpBody) out.push({ rule: true, size: sizes.body });
+    if (s.tpBody) { g.font = `400 ${sizes.body}px ${font}`; LY.wrapText(g, s.tpBody, w).forEach(t => out.push({ t, size: sizes.body, w: 400, lh: 1.75 })); }
+    return out;
+  }
+  const linesH = lines => lines.reduce((a, l) => a + (l.rule ? l.size * 1.6 : l.size * l.lh), 0);
+  function measurePanelH(W) { // 自動高度畫布：依文字量決定上下說明欄高度
+    const c = makeCanvas(10, 10), g = c.getContext('2d'), pad = W * Math.max(0.03, s.marginPct / 100);
+    const h = linesH(panelLines(g, W - pad * 2, tpFonts(W))) + pad * 2; releaseCanvas(c); return Math.max(W * 0.12, h);
+  }
+  function paintPanel(g, L) {
+    const P = L.panel; if (!P) return;
+    const W = L.W, pad = W * Math.max(0.03, s.marginPct / 100), font = FONTS[s.font];
+    if (s.tpTint) { g.save(); g.globalAlpha = luminanceOf(s.bg) > 140 ? 0.05 : 0.12; g.fillStyle = luminanceOf(s.bg) > 140 ? '#000' : '#fff'; g.fillRect(P.x, P.y, P.w, P.h); g.restore(); }
+    const iw = P.w - pad * 2, ih = P.h - pad * 2;
+    let sizes = tpFonts(W), lines = panelLines(g, iw, sizes);
+    for (let k = 0; k < 30 && linesH(lines) > ih; k++) { sizes = { head: sizes.head * 0.94, sub: sizes.sub * 0.94, body: sizes.body * 0.94 }; lines = panelLines(g, iw, sizes); }
+    const total = linesH(lines), vertical = s.tpPos === 'left' || s.tpPos === 'right';
+    let y = P.y + pad + (vertical ? Math.max(0, (ih - total) / 2) : Math.max(0, (ih - total) / 2));
+    g.textBaseline = 'top'; g.fillStyle = inkColor();
+    for (const l of lines) {
+      if (l.rule) { g.save(); g.globalAlpha = 0.35; g.fillRect(s.align === 'center' ? P.x + P.w / 2 - iw * 0.1 : P.x + pad, y + l.size * 0.6, iw * 0.2, Math.max(2, W * 0.0012)); g.restore(); y += l.size * 1.6; continue; }
+      g.font = `${l.w} ${l.size}px ${font}`; g.globalAlpha = l.alpha || 1;
+      const isBody = l.lh > 1.7;
+      g.textAlign = isBody || s.align === 'left' ? 'left' : 'center';
+      g.fillText(l.t, g.textAlign === 'left' ? P.x + pad : P.x + P.w / 2, y); g.globalAlpha = 1;
+      y += l.size * l.lh;
+    }
   }
 
   // ─── 繪製 ───
@@ -287,7 +346,7 @@ export function render(root, t) {
     if (L.plain) { g.fillStyle = s.bg; g.fillRect(0, 0, L.W, L.H); for (const cell of L.cells) { const img = await getImg(cell.i); g.drawImage(img.source, cell.x, cell.y, cell.w, cell.h); if (!img.keep) img.close(); } return c; }
     paintBackground(g, L.W, L.H);
     if (L.portfolio) { const img = await getImg(L.idx); paintPortfolio(g, L, img, M(order[L.idx]), L.idx, order.length); if (!img.keep) img.close(); return c; }
-    paintTitle(g, L);
+    paintTitle(g, L); paintPanel(g, L);
     for (const cell of L.cells) { const img = await getImg(cell.i); paintCell(g, L, cell, img, M(order[cell.i])); if (!img.keep) img.close(); }
     return c;
   }
