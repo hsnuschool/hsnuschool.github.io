@@ -1,210 +1,385 @@
-// 圖片拼貼與作品排版：即時預覽、在預覽上拖曳換位置，確定後再輸出
-// 模式：網格拼貼（一張圖）、作品縮圖總覽（多頁 PDF）、長圖拼接
-import { h, toolHeader, field, segmented, select, numberInput, checkbox, splitName, sanitizeName, toast } from '../core/ui.js';
+// 圖片拼貼與作品排版（進階版）
+// 版型：等高排列、瀑布流、整齊網格、一大多小、作品總覽 PDF、作品集頁面 PDF、長圖
+// 功能：即時預覽、拖曳交換、調整構圖（平移／縮放）、畫布尺寸、圓角／相框／陰影／背景、標題字型、作品資訊標籤
+import { h, toolHeader, field, segmented, select, numberInput, checkbox, rangeInput, splitName, sanitizeName, toast } from '../core/ui.js';
 import { createBatch } from '../core/batch.js';
 import { decodeImage, makeCanvas, canvasToBlob, releaseCanvas, IMAGE_ACCEPT } from '../core/image.js';
 import { getPDFLib } from '../core/loader.js';
+import * as LY from '../core/layouts.js';
 
-const FONT = '"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
-const PAPER = { a4p: [2480, 3508], a4l: [3508, 2480], a3p: [3508, 4961], a3l: [4961, 3508] }; // 300 DPI
+const FONTS = {
+  sans: '"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC",sans-serif',
+  serif: '"Songti TC","Noto Serif TC","PMingLiU","MingLiU",serif',
+  kai: '"Kaiti TC","BiauKai","DFKai-SB",serif',
+  en: 'Georgia,"Times New Roman","Songti TC","Noto Serif TC",serif',
+};
+const CANVAS = {
+  '4:3': { size: [2400, 1800], label: '簡報 4:3（2400×1800）' },
+  '16:9': { size: [2560, 1440], label: '簡報 16:9（2560×1440）' },
+  '1:1': { size: [2160, 2160], label: 'IG 正方形 1:1' },
+  '4:5': { size: [2160, 2700], label: 'IG 直式 4:5' },
+  '9:16': { size: [1440, 2560], label: '限時動態 9:16' },
+  a4l: { size: [3508, 2480], label: 'A4 橫向（300 DPI）' },
+  a4p: { size: [2480, 3508], label: 'A4 直向（300 DPI）' },
+  a3l: { size: [4961, 3508], label: 'A3 橫向（300 DPI）' },
+  auto: { size: null, label: '自動高度（寬 3000）' },
+};
+const PAPER = { a4p: [2480, 3508], a4l: [3508, 2480], a3p: [3508, 4961], a3l: [4961, 3508] };
 
-// ── 版面計算（只用尺寸，不需要圖片本身） ──
-export function gridLayout(n, W, H, cols, rows, o) {
-  const gap = o.gap, titleH = o.title ? Math.round(W * 0.05) : 0;
-  const cellW = (W - gap * (cols + 1)) / cols;
-  const capH = o.captions ? Math.round(Math.max(18, cellW * 0.075)) : 0;
-  const cellH = H ? (H - titleH - gap * (rows + 1)) / rows - capH : (o.aspect === 'orig' ? cellW : cellW / Number(o.aspect));
-  const realH = H || Math.round(titleH + gap * (rows + 1) + rows * (cellH + capH));
-  const cells = Array.from({ length: n }, (_, i) => {
-    const cx = i % cols, cy = Math.floor(i / cols);
-    return { x: gap + cx * (cellW + gap), y: titleH + gap + cy * (cellH + capH + gap), w: cellW, h: cellH, capH };
-  });
-  return { W, H: realH, titleH, cells };
-}
-export function longLayout(dims, o) {
-  const v = o.dir === 'v', gap = o.gap;
-  const side = Math.min(v ? 1600 : 1400, Math.max(...dims.map(d => (v ? d[0] : d[1]))));
-  const lens = dims.map(([w, hh]) => Math.round(v ? hh * side / w : w * side / hh));
-  let pos = 0;
-  const cells = lens.map(len => { const c = v ? { x: 0, y: pos, w: side, h: len, capH: 0 } : { x: pos, y: 0, w: len, h: side, capH: 0 }; pos += len + gap; return c; });
-  const total = pos - gap;
-  return { W: v ? side : total, H: v ? total : side, titleH: 0, cells, long: true };
-}
-
-function drawFit(g, src, sw, sh, c, fit) {
-  const s = fit === 'cover' ? Math.max(c.w / sw, c.h / sh) : Math.min(c.w / sw, c.h / sh);
-  const dw = sw * s, dh = sh * s;
-  g.save(); g.beginPath(); g.rect(c.x, c.y, c.w, c.h); g.clip();
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(src, c.x + (c.w - dw) / 2, c.y + (c.h - dh) / 2, dw, dh);
-  g.restore();
-}
-function inkFor(bg) { const n = parseInt(bg.slice(1), 16); return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) > 140 ? '#222' : '#eee'; }
-function caption(g, text, c, ink) {
-  const size = Math.round(c.capH * 0.62);
-  g.fillStyle = ink; g.font = `500 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'top';
-  let t = text; while (g.measureText(t).width > c.w * 0.96 && t.length > 1) t = t.slice(0, -1);
-  if (t !== text) t = t.slice(0, -1) + '…';
-  g.fillText(t, c.x + c.w / 2, c.y + c.h + c.capH * 0.18);
-}
-
-// 依版面把圖片畫到畫布上；scale 用於預覽縮小；getImg(i) 回傳 { source, width, height }
-export async function paint(layout, files, getImg, o, scale = 1, title = o.title) {
-  const c = makeCanvas(layout.W * scale, layout.H * scale), g = c.getContext('2d');
-  g.scale(scale, scale);
-  g.fillStyle = o.bg; g.fillRect(0, 0, layout.W, layout.H);
-  const ink = inkFor(o.bg);
-  if (layout.titleH && title) { g.fillStyle = ink; g.font = `700 ${Math.round(layout.titleH * 0.55)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(title, layout.W / 2, layout.titleH / 2 + o.gap / 2); }
-  for (let i = 0; i < files.length; i++) {
-    const cell = layout.cells[i]; if (!cell) break;
-    const img = await getImg(i);
-    if (layout.long) g.drawImage(img.source, cell.x, cell.y, cell.w, cell.h);
-    else drawFit(g, img.source, img.source.width || img.width, img.source.height || img.height, cell, o.aspect === 'orig' ? 'contain' : o.fit);
-    if (img.close && !img.keep) img.close();
-    if (cell.capH) caption(g, splitName(files[i].name)[0], cell, ink);
-  }
-  return c;
-}
+function luminanceOf(hex) { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114); }
+function rrect(g, x, y, w, hh, r) { r = Math.max(0, Math.min(r, w / 2, hh / 2)); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hh, r); g.arcTo(x + w, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function clampText(g, t, maxW) { let s = t; while (g.measureText(s).width > maxW && s.length > 1) s = s.slice(0, -1); return s === t ? s : s.slice(0, -1) + '…'; }
 
 export function render(root, t) {
-  const s = { mode: 'grid', cols: 0, gap: 24, bg: '#ffffff', fit: 'contain', aspect: '1', captions: true, title: '', width: 3000, paper: 'a4p', perPage: '3x4', dir: 'v' };
-  let order = [];              // 目前的排列順序（File）
-  const thumbs = new Map();    // File → { source(縮圖), width, height（原圖尺寸）, keep }
-  let page = 0, pages = 1, lastLayouts = [];
+  const s = {
+    mode: 'justified', canvas: '4:3', cols: 0, gapPct: 1.2, marginPct: 3.5, cellAspect: '1', fit: 'cover',
+    bgType: 'solid', bg: '#ffffff', bg2: '#dcefff', radius: 0, frame: 0, frameColor: '#ffffff', shadow: false,
+    title: '', subtitle: '', font: 'sans', align: 'center', caption: 'none',
+    paper: 'a4p', perPage: '3x4', pf: 'a4p', pfFooter: '', dir: 'v', interact: 'swap',
+  };
+  let order = [];
+  const thumbs = new Map(), meta = new Map();
+  const M = f => { if (!meta.has(f)) meta.set(f, { title: splitName(f.name)[0], sub: '', text: '', px: 0, py: 0, zoom: 1 }); return meta.get(f); };
+  let page = 0, pages = 1, lastLayouts = [], selected = null;
 
-  root.append(toolHeader(t, { extra: '把多張圖片拼成一張、排成作品縮圖總覽（多頁 PDF），或把截圖接成長圖。右側會即時預覽，可直接在預覽圖上拖曳交換位置，確定後再輸出。' }));
+  root.append(toolHeader(t, { extra: '多種版型的拼貼與作品排版：等高排列（作品不裁切）、瀑布流、網格、一大多小，或做成作品總覽與作品集 PDF。右側即時預覽，可拖曳交換、調整構圖，確定後再輸出。' }));
 
-  // ── 設定 ──
-  const rerender = () => schedule();
-  const gridBox = h('div', { class: 'fields' },
-    field('欄數（0 = 自動）', numberInput(s.cols, { min: 0, max: 12 }, v => { s.cols = Math.max(0, v | 0); rerender(); })),
-    field('輸出寬度（像素）', select([[1600, '1600（社群貼文）'], [3000, '3000（高畫質）'], [4961, '4961（A3 300DPI 寬）']], s.width, v => { s.width = +v; rerender(); })),
-    field('格子比例', select([['1', '正方形'], ['0.75', '直式 3:4'], ['1.333', '橫式 4:3'], ['orig', '依圖片原比例（不裁切）']], s.aspect, v => { s.aspect = v; rerender(); })),
-    field('擺放方式', select([['contain', '完整顯示（留白）'], ['cover', '填滿格子（裁切邊緣）']], s.fit, v => { s.fit = v; rerender(); })));
-  const sheetBox = h('div', { class: 'fields hidden' },
-    field('紙張', select([['a4p', 'A4 直式'], ['a4l', 'A4 橫式'], ['a3p', 'A3 直式'], ['a3l', 'A3 橫式']], s.paper, v => { s.paper = v; rerender(); })),
-    field('每頁排列', select([['2x2', '2 欄 × 2 列（4 張）'], ['2x3', '2 欄 × 3 列（6 張）'], ['3x3', '3 欄 × 3 列（9 張）'], ['3x4', '3 欄 × 4 列（12 張）'], ['4x5', '4 欄 × 5 列（20 張）']], s.perPage, v => { s.perPage = v; page = 0; rerender(); })),
-    field('擺放方式', select([['contain', '完整顯示（留白）'], ['cover', '填滿格子（裁切邊緣）']], s.fit, v => { s.fit = v; rerender(); })));
-  const longBox = h('div', { class: 'fields hidden' },
-    h('div', { class: 'field' }, h('span', {}, '方向'), segmented([['v', '直向（上下接）'], ['h', '橫向（左右接）']], s.dir, v => { s.dir = v; rerender(); })));
-  let titleT;
-  const common = h('div', { class: 'fields', style: { marginTop: '12px' } },
-    field('間距（像素）', numberInput(s.gap, { min: 0, max: 200 }, v => { s.gap = Math.max(0, v | 0); rerender(); })),
-    field('背景顏色', h('input', { type: 'color', value: s.bg, oninput: e => { s.bg = e.target.value; rerender(); } })),
-    field('標題（選填，顯示在最上方）', h('input', { type: 'text', placeholder: '例如：115 級美術班班展作品', oninput: e => { s.title = e.target.value; clearTimeout(titleT); titleT = setTimeout(rerender, 300); } }), { wide: true }),
-    h('div', { class: 'field wide' }, checkbox('在圖片下方顯示檔名（作品名稱）', s.captions, v => { s.captions = v; rerender(); })));
-  const settings = h('div', { class: 'panel' },
-    segmented([['grid', '網格拼貼'], ['sheet', '作品總覽 PDF'], ['long', '長圖拼接']], s.mode, v => { s.mode = v; page = 0; gridBox.classList.toggle('hidden', v !== 'grid'); sheetBox.classList.toggle('hidden', v !== 'sheet'); longBox.classList.toggle('hidden', v !== 'long'); rerender(); }),
-    h('div', { style: { marginTop: '14px' } }, gridBox, sheetBox, longBox), common);
+  // ─── 設定面板 ───
+  const rr = () => schedule();
+  let tT; const debounce = () => { clearTimeout(tT); tT = setTimeout(rr, 250); };
+  const modeHelp = h('p', { class: 'muted', style: { fontSize: '.82rem', margin: '8px 0 0' } });
+  const HELP = {
+    justified: '每一列高度相同、自動填滿寬度，作品完全不裁切，最適合美術作品。',
+    masonry: '欄寬相同、依作品比例往下排（像 Pinterest），作品不裁切。',
+    grid: '整齊的格子，可選格子比例；填滿模式下可調整每張的構圖。',
+    feature: '第一張當主視覺放大，其餘排在旁邊；可調整構圖。',
+    sheet: '多頁 A4／A3 作品縮圖總覽，適合列印成作品清單。',
+    portfolio: '一頁一件作品，旁邊排作品名稱、作者／媒材與創作理念，輸出多頁 PDF，可作為作品集或備審資料。',
+    long: '把截圖或圖片上下（或左右）接成一張長圖。',
+  };
+  const canvasRow = field('畫布尺寸', select(Object.entries(CANVAS).map(([k, v]) => [k, v.label]), s.canvas, v => { s.canvas = v; rr(); }));
+  const colsRow = field('欄數（0 = 自動）', numberInput(s.cols, { min: 0, max: 12 }, v => { s.cols = Math.max(0, v | 0); rr(); }));
+  const aspectRow = field('格子比例', select([['1', '正方形'], ['0.75', '直式 3:4'], ['1.333', '橫式 4:3'], ['1.5', '橫式 3:2']], s.cellAspect, v => { s.cellAspect = v; rr(); }));
+  const fitRow = field('擺放方式', select([['cover', '填滿格子（可調整構圖）'], ['contain', '完整顯示（不裁切）']], s.fit, v => { s.fit = v; rr(); }));
+  const paperRow = field('紙張', select([['a4p', 'A4 直式'], ['a4l', 'A4 橫式'], ['a3p', 'A3 直式'], ['a3l', 'A3 橫式']], s.paper, v => { s.paper = v; rr(); }));
+  const perRow = field('每頁排列', select([['2x2', '2 欄 × 2 列'], ['2x3', '2 欄 × 3 列'], ['3x3', '3 欄 × 3 列'], ['3x4', '3 欄 × 4 列'], ['4x5', '4 欄 × 5 列']], s.perPage, v => { s.perPage = v; page = 0; rr(); }));
+  const pfRow = field('作品集版面', select([['a4p', 'A4 直式：上圖下文'], ['a4l', 'A4 橫式：左圖右文']], s.pf, v => { s.pf = v; rr(); }));
+  const pfFootRow = field('頁尾文字（選填）', h('input', { type: 'text', placeholder: '例如：王小明 作品集｜師大附中美術班', oninput: e => { s.pfFooter = e.target.value; debounce(); } }));
+  const dirRow = h('div', { class: 'field' }, h('span', {}, '方向'), segmented([['v', '直向（上下接）'], ['h', '橫向（左右接）']], s.dir, v => { s.dir = v; rr(); }));
+  const layoutFields = h('div', { class: 'fields', style: { marginTop: '12px' } });
 
-  // ── 預覽 ──
-  const pv = h('canvas', { class: 'collage-preview', 'aria-label': '排版預覽，可拖曳圖片交換位置' });
+  const bg2In = h('input', { type: 'color', value: s.bg2, class: 'hidden', oninput: e => { s.bg2 = e.target.value; rr(); } });
+  const styleBox = h('div', {},
+    h('h3', { style: { marginTop: '18px' } }, '樣式'),
+    h('div', { class: 'fields' },
+      h('div', { class: 'field' }, h('span', {}, '間距'), rangeInput(s.gapPct, 0, 5, 0.1, v => { s.gapPct = v; rr(); }, v => v.toFixed(1) + '%')),
+      h('div', { class: 'field' }, h('span', {}, '外圍留白'), rangeInput(s.marginPct, 0, 10, 0.5, v => { s.marginPct = v; rr(); }, v => v + '%')),
+      h('div', { class: 'field' }, h('span', {}, '圓角'), rangeInput(s.radius, 0, 40, 1, v => { s.radius = v; rr(); }, v => (v ? String(v) : '無'))),
+      h('div', { class: 'field' }, h('span', {}, '相框寬度'), rangeInput(s.frame, 0, 30, 1, v => { s.frame = v; rr(); }, v => (v ? String(v) : '無'))),
+      field('相框顏色', h('input', { type: 'color', value: s.frameColor, oninput: e => { s.frameColor = e.target.value; rr(); } })),
+      h('div', { class: 'field' }, h('span', {}, '背景'), select([['solid', '單色'], ['gradient', '漸層']], s.bgType, v => { s.bgType = v; bg2In.classList.toggle('hidden', v !== 'gradient'); rr(); }),
+        h('div', { class: 'row', style: { marginTop: '6px', flexWrap: 'nowrap' } }, h('input', { type: 'color', value: s.bg, oninput: e => { s.bg = e.target.value; rr(); } }), bg2In)),
+      h('div', { class: 'field' }, h('span', {}, ' '), checkbox('柔和陰影', s.shadow, v => { s.shadow = v; rr(); }))),
+    h('h3', { style: { marginTop: '18px' } }, '文字'),
+    h('div', { class: 'fields' },
+      field('標題', h('input', { type: 'text', placeholder: '例如：115 級美術班班展', oninput: e => { s.title = e.target.value; debounce(); } }), { wide: true }),
+      field('副標題', h('input', { type: 'text', placeholder: '例如：2026.12.20–12.27｜附中藝廊', oninput: e => { s.subtitle = e.target.value; debounce(); } }), { wide: true }),
+      field('字型', select([['sans', '黑體'], ['serif', '明體'], ['kai', '楷體'], ['en', '襯線（英文）']], s.font, v => { s.font = v; rr(); })),
+      field('對齊', select([['center', '置中'], ['left', '靠左']], s.align, v => { s.align = v; rr(); })),
+      field('作品標籤', select([['none', '不顯示'], ['title', '作品名稱'], ['both', '作品名稱＋作者／媒材']], s.caption, v => { s.caption = v; rr(); }))));
+
+  const modeSel = select([['justified', '等高排列（推薦・不裁切）'], ['masonry', '瀑布流（不裁切）'], ['grid', '整齊網格'], ['feature', '一大多小'], ['sheet', '作品總覽 PDF'], ['portfolio', '作品集頁面 PDF'], ['long', '長圖拼接']], s.mode, v => { s.mode = v; page = 0; selected = null; syncFields(); rr(); });
+  const settings = h('div', { class: 'panel' }, h('h3', {}, '版型'), modeSel, modeHelp, layoutFields, styleBox);
+
+  // ─── 作品資訊 ───
+  const metaBox = h('div', { class: 'meta-list' });
+  const bulkIn = h('input', { type: 'text', placeholder: '一次套用到全部的作者／媒材，例如：王小明｜壓克力', style: { flex: 1, minWidth: '200px' } });
+  const metaPanel = h('details', { class: 'panel' }, h('summary', { style: { cursor: 'pointer', fontWeight: 700 } }, '作品資訊（標籤與作品集用）'),
+    h('p', { class: 'muted', style: { fontSize: '.82rem' } }, '預設用檔名當作品名稱。「作者／媒材」顯示在名稱下方；「創作理念」用於作品集頁面。'),
+    h('div', { class: 'row' }, bulkIn, h('button', { class: 'btn small', onclick: () => { order.forEach(f => { M(f).sub = bulkIn.value; }); renderMetaEditor(); rr(); } }, '全部套用')),
+    metaBox);
+  function renderMetaEditor() {
+    metaBox.innerHTML = '';
+    const pf = s.mode === 'portfolio';
+    order.forEach((f, i) => {
+      const m = M(f), th = thumbs.get(f);
+      const img = h('div', { class: 'meta-thumb' });
+      if (th) { th.url = th.url || th.source.toDataURL('image/jpeg', 0.6); img.style.backgroundImage = `url(${th.url})`; }
+      metaBox.append(h('div', { class: 'meta-row' }, img,
+        h('div', { class: 'meta-fields' },
+          h('input', { type: 'text', value: m.title, placeholder: `作品名稱（第 ${i + 1} 張）`, oninput: e => { m.title = e.target.value; debounce(); } }),
+          h('input', { type: 'text', value: m.sub, placeholder: '作者／媒材／尺寸／年份', oninput: e => { m.sub = e.target.value; debounce(); } }),
+          pf ? h('textarea', { rows: 3, placeholder: '創作理念（排在作品旁）', style: { minHeight: '70px' }, oninput: e => { m.text = e.target.value; debounce(); } }, m.text) : null)));
+    });
+    if (!order.length) metaBox.append(h('p', { class: 'muted' }, '加入圖片後可在這裡填寫'));
+  }
+
+  // ─── 預覽 ───
+  const pv = h('canvas', { class: 'collage-preview', 'aria-label': '排版預覽' });
   const pvEmpty = h('p', { class: 'muted', style: { padding: '40px 10px', textAlign: 'center' } }, '加入圖片後，這裡會即時顯示排版結果');
   const pvInfo = h('div', { class: 'muted', style: { fontSize: '.82rem' } });
   const pager = h('div', { class: 'row hidden', style: { justifyContent: 'center' } },
-    h('button', { class: 'btn small', onclick: () => { if (page > 0) { page--; schedule(); } } }, '‹ 上一頁'),
-    h('span', { class: 'pg' }, ''),
-    h('button', { class: 'btn small', onclick: () => { if (page < pages - 1) { page++; schedule(); } } }, '下一頁 ›'));
+    h('button', { class: 'btn small', onclick: () => { if (page > 0) { page--; rr(); } } }, '‹ 上一頁'), h('span', { class: 'pg' }, ''),
+    h('button', { class: 'btn small', onclick: () => { if (page < pages - 1) { page++; rr(); } } }, '下一頁 ›'));
+  const zoomIn = h('input', { type: 'range', min: 1, max: 3, step: 0.01, value: 1, style: { flex: 1 }, oninput: e => { if (selected != null) { M(order[selected]).zoom = parseFloat(e.target.value); rr(); } } });
+  const adjustBar = h('div', { class: 'row hidden', style: { marginTop: '8px' } }, h('span', { class: 'muted', style: { fontSize: '.85rem' } }, '縮放'), zoomIn,
+    h('button', { class: 'btn small', onclick: () => { if (selected != null) { Object.assign(M(order[selected]), { px: 0, py: 0, zoom: 1 }); zoomIn.value = 1; rr(); } } }, '重設構圖'));
+  const interactTip = h('p', { class: 'muted', style: { fontSize: '.82rem', marginTop: '8px' } }, '按住一張圖片拖到另一張的位置，兩張就會交換。');
+  const interactSeg = segmented([['swap', '拖曳＝交換位置'], ['adjust', '拖曳＝調整構圖']], s.interact, v => {
+    s.interact = v; selected = null; adjustBar.classList.toggle('hidden', v !== 'adjust');
+    interactTip.textContent = v === 'adjust' ? '點選一張圖片，在格子裡拖曳移動畫面、用滑桿（或滑鼠滾輪）縮放，決定要裁掉哪裡。' : '按住一張圖片拖到另一張的位置，兩張就會交換。';
+    rr();
+  });
   const pvBox = h('div', { class: 'collage-stage' }, pvEmpty, pv);
-  const previewPanel = h('div', { class: 'panel', style: { position: 'sticky', top: '76px' } },
-    h('h3', {}, '即時預覽'), pvBox, pager, pvInfo,
-    h('p', { class: 'muted', style: { fontSize: '.82rem', marginTop: '8px' } }, '在預覽圖上按住一張圖片，拖到另一張的位置放開，兩張就會交換。也可以用下方清單的 ↑ ↓ 調整。'));
+  const previewPanel = h('div', { class: 'panel collage-pv' },
+    h('div', { class: 'row', style: { justifyContent: 'space-between', marginBottom: '10px' } }, h('h3', { style: { margin: 0 } }, '即時預覽'), interactSeg),
+    pvBox, adjustBar, pager, pvInfo, interactTip);
+
+  function syncFields() {
+    const m = s.mode, single = ['justified', 'masonry', 'grid', 'feature'].includes(m), cropModes = ['grid', 'feature', 'sheet'].includes(m);
+    layoutFields.innerHTML = '';
+    if (single) layoutFields.append(canvasRow);
+    if (['masonry', 'grid'].includes(m)) layoutFields.append(colsRow);
+    if (m === 'grid') layoutFields.append(aspectRow);
+    if (cropModes) layoutFields.append(fitRow);
+    if (m === 'sheet') layoutFields.append(paperRow, perRow);
+    if (m === 'portfolio') layoutFields.append(pfRow, pfFootRow);
+    if (m === 'long') layoutFields.append(dirRow);
+    modeHelp.textContent = HELP[m];
+    styleBox.classList.toggle('hidden', m === 'long');
+    interactSeg.classList.toggle('hidden', !cropModes);
+    if (!cropModes && s.interact !== 'swap') interactSeg.querySelector('button').click();
+    if (s.interact === 'swap') interactTip.textContent = '按住一張圖片拖到另一張的位置，兩張就會交換。';
+    if (m === 'portfolio') { metaPanel.open = true; interactTip.textContent = '作品集一頁一件作品，可用「上一頁／下一頁」檢查；順序請用清單的 ↑ ↓ 調整。'; }
+    renderMetaEditor();
+  }
 
   async function getThumb(f) {
     if (thumbs.has(f)) return thumbs.get(f);
     const im = await decodeImage(f);
-    const sc = Math.min(1, 640 / Math.max(im.width, im.height));
+    const sc = Math.min(1, 900 / Math.max(im.width, im.height));
     const c = makeCanvas(im.width * sc, im.height * sc); c.getContext('2d').drawImage(im.source, 0, 0, c.width, c.height);
     const th = { source: c, width: im.width, height: im.height, keep: true };
     im.close(); thumbs.set(f, th); return th;
   }
+
+  // ─── 版面計算 ───
+  function frameOpts(W) {
+    const gap = W * s.gapPct / 100, side = W * s.marginPct / 100;
+    const titleH = s.title ? W * 0.05 : 0, subH = s.subtitle ? W * 0.026 : 0;
+    const top = side + titleH + subH + (titleH || subH ? Math.max(gap, W * 0.015) : 0);
+    const capH = s.caption === 'none' ? 0 : W * (s.caption === 'both' ? 0.044 : 0.026);
+    return { W, top, bottom: side, side, gap, capH, titleH, subH };
+  }
   function computeLayouts(dims) {
-    if (s.mode === 'grid') { const cols = s.cols || Math.ceil(Math.sqrt(dims.length)); return [gridLayout(dims.length, s.width, null, cols, Math.ceil(dims.length / cols), s)]; }
+    const asps = dims.map(d => d[0] / d[1]), n = asps.length;
+    if (s.mode === 'long') return [{ ...LY.long(asps, { dir: s.dir, gap: Math.round(1600 * s.gapPct / 100) }), plain: true }];
+    if (s.mode === 'portfolio') { const [W, H] = PAPER[s.pf]; return order.map((_, i) => ({ W, H, portfolio: true, idx: i })); }
     if (s.mode === 'sheet') {
       const [cols, rows] = s.perPage.split('x').map(Number), per = cols * rows, [W, H] = PAPER[s.paper];
       const out = [];
-      for (let p = 0; p * per < dims.length; p++) out.push({ ...gridLayout(Math.min(per, dims.length - p * per), W, H, cols, rows, { ...s, title: p === 0 ? s.title : '' }), start: p * per });
-      return out.length ? out : [gridLayout(0, W, H, cols, rows, s)];
+      for (let p = 0; p * per < Math.max(1, n); p++) {
+        const o = frameOpts(W); if (p > 0) { o.top = o.side; o.titleH = o.subH = 0; }
+        const part = asps.slice(p * per, p * per + per);
+        const cellW = (W - o.side * 2 - o.gap * (cols - 1)) / cols, cellH = (H - o.top - o.bottom - o.gap * (rows - 1)) / rows - o.capH;
+        const L = LY.grid(part.length ? part : [1], { ...o, H, cols, cellAspect: cellW / cellH });
+        const dy = part.length ? Math.min(...L.cells.map(c => c.y)) - o.top : 0; // 總覽頁靠上排列
+        L.cells = L.cells.slice(0, part.length).map(c => ({ ...c, y: c.y - dy, i: c.i + p * per }));
+        out.push({ ...L, hideTitle: p > 0, o });
+      }
+      return out;
     }
-    return [longLayout(dims, s)];
+    const cv = CANVAS[s.canvas] || CANVAS.auto;
+    const W = cv.size ? cv.size[0] : 3000, H = cv.size ? cv.size[1] : null;
+    const o = { ...frameOpts(W), H };
+    let L;
+    if (s.mode === 'justified') L = LY.justified(asps, o);
+    else if (s.mode === 'masonry') L = LY.masonry(asps, { ...o, cols: s.cols });
+    else if (s.mode === 'grid') L = LY.grid(asps, { ...o, cols: s.cols, cellAspect: Number(s.cellAspect) });
+    else L = LY.feature(asps, o);
+    return [{ ...L, o }];
   }
 
-  let pending = 0, drawing = false, dragFrom = null, hoverTo = null, pvScale = 1;
-  function schedule() { clearTimeout(pending); pending = setTimeout(drawPreview, 60); }
+  // ─── 繪製 ───
+  function paintBackground(g, W, H) {
+    if (s.bgType === 'gradient') { const gr = g.createLinearGradient(0, 0, W * 0.3, H); gr.addColorStop(0, s.bg); gr.addColorStop(1, s.bg2); g.fillStyle = gr; }
+    else g.fillStyle = s.bg;
+    g.fillRect(0, 0, W, H);
+  }
+  const inkColor = () => (luminanceOf(s.bg) > 140 ? '#14202c' : '#f1f5f9');
+  function paintTitle(g, L) {
+    const o = L.o; if (!o || L.hideTitle) return;
+    const font = FONTS[s.font], x = s.align === 'left' ? o.side : L.W / 2;
+    g.textAlign = s.align === 'left' ? 'left' : 'center'; g.textBaseline = 'middle'; g.fillStyle = inkColor();
+    let y = o.side;
+    if (o.titleH) { g.font = `700 ${Math.round(o.titleH * 0.72)}px ${font}`; g.fillText(clampText(g, s.title, L.W - o.side * 2), x, y + o.titleH / 2); y += o.titleH; }
+    if (o.subH) { g.globalAlpha = 0.72; g.font = `400 ${Math.round(o.subH * 0.68)}px ${font}`; g.fillText(clampText(g, s.subtitle, L.W - o.side * 2), x, y + o.subH / 2); g.globalAlpha = 1; }
+  }
+  function paintCell(g, L, c, img, m) {
+    const iw = img.width, ih = img.height;
+    let r = { x: c.x, y: c.y, w: c.w, h: c.h };
+    const cover = c.crop && s.fit === 'cover';
+    if (c.crop && !cover) { const k = Math.min(c.w / iw, c.h / ih); r = { x: c.x + (c.w - iw * k) / 2, y: c.y + (c.h - ih * k) / 2, w: iw * k, h: ih * k }; }
+    const unit = L.W / 1000, rad = s.radius * unit, fr = s.frame * unit;
+    if (s.shadow) { g.save(); g.shadowColor = 'rgba(15,30,45,.28)'; g.shadowBlur = 14 * unit; g.shadowOffsetY = 5 * unit; g.fillStyle = fr ? s.frameColor : '#ffffff'; rrect(g, r.x, r.y, r.w, r.h, rad); g.fill(); g.restore(); }
+    if (fr) { g.fillStyle = s.frameColor; rrect(g, r.x, r.y, r.w, r.h, rad); g.fill(); }
+    const ir = { x: r.x + fr, y: r.y + fr, w: Math.max(1, r.w - fr * 2), h: Math.max(1, r.h - fr * 2) };
+    g.save(); rrect(g, ir.x, ir.y, ir.w, ir.h, Math.max(0, rad - fr)); g.clip();
+    g.imageSmoothingQuality = 'high';
+    if (cover) {
+      const k = Math.max(ir.w / iw, ir.h / ih) * (m.zoom || 1), dw = iw * k, dh = ih * k, ex = dw - ir.w, ey = dh - ir.h;
+      g.drawImage(img.source, ir.x - ex * ((m.px || 0) + 1) / 2, ir.y - ey * ((m.py || 0) + 1) / 2, dw, dh);
+    } else g.drawImage(img.source, ir.x, ir.y, ir.w, ir.h);
+    g.restore();
+    if (c.capH && s.caption !== 'none') {
+      const font = FONTS[s.font], tx = s.align === 'left' ? r.x : r.x + r.w / 2, wMax = Math.max(c.w, r.w) * 0.98;
+      g.textAlign = s.align === 'left' ? 'left' : 'center'; g.textBaseline = 'top'; g.fillStyle = inkColor();
+      const big = s.caption === 'both' ? c.capH * 0.4 : c.capH * 0.62;
+      g.font = `600 ${Math.round(big)}px ${font}`; g.fillText(clampText(g, m.title || '', wMax), tx, c.y + c.h + c.capH * 0.14);
+      if (s.caption === 'both' && m.sub) { g.globalAlpha = 0.7; g.font = `400 ${Math.round(c.capH * 0.3)}px ${font}`; g.fillText(clampText(g, m.sub, wMax), tx, c.y + c.h + c.capH * 0.6); g.globalAlpha = 1; }
+    }
+    return r;
+  }
+  function paintPortfolio(g, L, img, m, pageNo, total) {
+    const { W, H } = L, font = FONTS[s.font], ink = inkColor(), mg = W * 0.075, unit = W / 1000, land = W > H;
+    const box = land ? { x: mg, y: mg, w: (W - mg * 3) * 0.6, h: H - mg * 2.4 } : { x: mg, y: mg, w: W - mg * 2, h: H * 0.56 - mg };
+    const k = Math.min(box.w / img.width, box.h / img.height);
+    const r = { x: box.x + (box.w - img.width * k) / 2, y: box.y + (land ? (box.h - img.height * k) / 2 : box.h - img.height * k), w: img.width * k, h: img.height * k };
+    paintCell(g, L, { ...r, capH: 0, crop: false }, img, m);
+    const tb = land ? { x: mg * 2 + box.w, y: mg * 1.4, w: W - box.w - mg * 3 } : { x: mg, y: box.y + box.h + mg * 0.7, w: W - mg * 2 };
+    g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = ink;
+    let y = tb.y;
+    g.font = `700 ${Math.round(46 * unit)}px ${font}`;
+    for (const line of LY.wrapText(g, m.title || '', tb.w).slice(0, 2)) { g.fillText(line, tb.x, y); y += 60 * unit; }
+    if (m.sub) { g.globalAlpha = 0.68; g.font = `400 ${Math.round(22 * unit)}px ${font}`; for (const line of LY.wrapText(g, m.sub, tb.w).slice(0, 3)) { g.fillText(line, tb.x, y + 6 * unit); y += 32 * unit; } g.globalAlpha = 1; }
+    y += 22 * unit; g.globalAlpha = 0.25; g.fillRect(tb.x, y, Math.min(tb.w, 120 * unit), 2 * unit); g.globalAlpha = 1; y += 28 * unit;
+    if (m.text) {
+      const maxY = H - mg * 1.3; let fs = 21, lines = [];
+      while (fs > 13) { g.font = `400 ${Math.round(fs * unit)}px ${font}`; lines = LY.wrapText(g, m.text, tb.w); if (y + lines.length * fs * 1.75 * unit <= maxY) break; fs -= 1; }
+      for (const line of lines) { if (y > maxY) break; g.fillText(line, tb.x, y); y += fs * 1.75 * unit; }
+    }
+    g.globalAlpha = 0.55; g.font = `400 ${Math.round(15 * unit)}px ${font}`; g.textBaseline = 'bottom';
+    if (s.pfFooter) g.fillText(s.pfFooter, mg, H - mg * 0.5);
+    g.textAlign = 'right'; g.fillText(`${pageNo + 1} / ${total}`, W - mg, H - mg * 0.5); g.globalAlpha = 1;
+  }
+  async function paintPage(L, getImg, scale = 1) {
+    const c = makeCanvas(L.W * scale, L.H * scale), g = c.getContext('2d');
+    g.scale(scale, scale);
+    if (L.plain) { g.fillStyle = s.bg; g.fillRect(0, 0, L.W, L.H); for (const cell of L.cells) { const img = await getImg(cell.i); g.drawImage(img.source, cell.x, cell.y, cell.w, cell.h); if (!img.keep) img.close(); } return c; }
+    paintBackground(g, L.W, L.H);
+    if (L.portfolio) { const img = await getImg(L.idx); paintPortfolio(g, L, img, M(order[L.idx]), L.idx, order.length); if (!img.keep) img.close(); return c; }
+    paintTitle(g, L);
+    for (const cell of L.cells) { const img = await getImg(cell.i); paintCell(g, L, cell, img, M(order[cell.i])); if (!img.keep) img.close(); }
+    return c;
+  }
+
+  // ─── 預覽繪製與互動 ───
+  let pending = 0, drawing = false, dragFrom = null, hoverTo = null, pvScale = 1, panStart = null;
+  function schedule() { clearTimeout(pending); pending = setTimeout(drawPreview, 50); }
   async function drawPreview() {
     if (drawing) { schedule(); return; }
     drawing = true;
     try {
       if (!order.length) { pv.classList.add('hidden'); pvEmpty.classList.remove('hidden'); pager.classList.add('hidden'); pvInfo.textContent = ''; return; }
       pv.classList.remove('hidden'); pvEmpty.classList.add('hidden');
-      const ths = [];
-      for (const f of order) ths.push(await getThumb(f));
+      const ths = []; for (const f of order) ths.push(await getThumb(f));
       lastLayouts = computeLayouts(ths.map(x => [x.width, x.height]));
       pages = lastLayouts.length; page = Math.min(page, pages - 1);
-      const L = lastLayouts[page], start = L.start || 0, files = order.slice(start, start + L.cells.length);
-      if (s.mode === 'long' && L.H > 32000 || L.W > 32000) { pvInfo.textContent = '⚠ 拼接後太長（超過 32000 像素），請減少圖片數量'; }
-      const boxW = Math.max(200, pvBox.clientWidth - 2), maxH = Math.max(320, window.innerHeight * 0.62);
+      const L = lastLayouts[page];
+      const boxW = Math.max(200, pvBox.clientWidth - 22), maxH = Math.max(320, window.innerHeight * 0.66);
       pvScale = Math.min(boxW / L.W, maxH / L.H, 1);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const c = await paint(L, files, i => ths[start + i], s, pvScale * dpr, L.titleH ? (page === 0 ? s.title : '') : '');
-      pv.width = c.width; pv.height = c.height;
-      pv.style.width = Math.round(L.W * pvScale) + 'px'; pv.style.height = Math.round(L.H * pvScale) + 'px';
+      const c = await paintPage(L, i => ths[i], pvScale * dpr);
+      pv.width = c.width; pv.height = c.height; pv.style.width = Math.round(L.W * pvScale) + 'px'; pv.style.height = Math.round(L.H * pvScale) + 'px';
       const g = pv.getContext('2d'); g.drawImage(c, 0, 0); releaseCanvas(c);
-      // 拖曳中的提示框
+      g.save(); g.scale(pvScale * dpr, pvScale * dpr); g.lineWidth = 5 / pvScale;
+      const cellOf = i => L.cells && L.cells.find(x => x.i === i);
       if (dragFrom != null) {
-        g.save(); g.scale(pvScale * dpr, pvScale * dpr); g.lineWidth = 6 / pvScale;
-        const a = L.cells[dragFrom - start]; if (a) { g.strokeStyle = '#1f7fd1'; g.strokeRect(a.x, a.y, a.w, a.h); }
-        const b = hoverTo != null ? L.cells[hoverTo - start] : null; if (b && hoverTo !== dragFrom) { g.setLineDash([16 / pvScale, 10 / pvScale]); g.strokeStyle = '#d99a00'; g.strokeRect(b.x, b.y, b.w, b.h); }
-        g.restore();
+        const a = cellOf(dragFrom); if (a) { g.strokeStyle = '#1f7fd1'; g.strokeRect(a.x, a.y, a.w, a.h); }
+        const b = hoverTo != null ? cellOf(hoverTo) : null; if (b && hoverTo !== dragFrom) { g.setLineDash([14 / pvScale, 9 / pvScale]); g.strokeStyle = '#d99a00'; g.strokeRect(b.x, b.y, b.w, b.h); }
       }
+      if (s.interact === 'adjust' && selected != null) { const a = cellOf(selected); if (a) { g.strokeStyle = '#1f7fd1'; g.setLineDash([]); g.strokeRect(a.x, a.y, a.w, a.h); } }
+      g.restore();
       pager.classList.toggle('hidden', pages < 2); pager.querySelector('.pg').textContent = `第 ${page + 1}／${pages} 頁`;
-      if (!pvInfo.textContent.startsWith('⚠')) pvInfo.textContent = `${order.length} 張圖片・輸出 ${Math.round(L.W)} × ${Math.round(L.H)} px` + (s.mode === 'sheet' ? `・共 ${pages} 頁 PDF` : '');
-      else if (!(L.H > 32000 || L.W > 32000)) pvInfo.textContent = '';
+      const tooLong = L.plain && (L.H > 32000 || L.W > 32000);
+      pvInfo.textContent = tooLong ? '⚠ 拼接後太長（超過 32000 像素），請減少圖片數量'
+        : `${order.length} 張圖片・輸出 ${Math.round(L.W)} × ${Math.round(L.H)} px` + (pages > 1 ? `・共 ${pages} 頁 PDF` : (['sheet', 'portfolio'].includes(s.mode) ? '・PDF' : ''));
     } catch (e) { console.error(e); pvInfo.textContent = '預覽失敗：' + e.message; }
     finally { drawing = false; }
   }
+  const toLayout = e => { const b = pv.getBoundingClientRect(); return { x: (e.clientX - b.left) / pvScale, y: (e.clientY - b.top) / pvScale }; };
   const hitIndex = e => {
     const L = lastLayouts[page]; if (!L) return null;
-    const b = pv.getBoundingClientRect();
-    const x = (e.clientX - b.left) / pvScale, y = (e.clientY - b.top) / pvScale;
-    const i = L.cells.findIndex(c => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h + (c.capH || 0));
-    return i < 0 ? null : (L.start || 0) + i;
+    if (L.portfolio) return null;
+    const p = toLayout(e), c = (L.cells || []).find(c => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h + (c.capH || 0));
+    return c ? c.i : null;
   };
-  pv.addEventListener('pointerdown', e => { const i = hitIndex(e); if (i == null) return; e.preventDefault(); pv.setPointerCapture(e.pointerId); dragFrom = i; hoverTo = i; schedule(); });
-  pv.addEventListener('pointermove', e => { if (dragFrom == null) { pv.style.cursor = hitIndex(e) != null ? 'grab' : 'default'; return; } const i = hitIndex(e); if (i !== hoverTo) { hoverTo = i; schedule(); } });
+  pv.addEventListener('pointerdown', e => {
+    const i = hitIndex(e); if (i == null) return;
+    e.preventDefault(); pv.setPointerCapture(e.pointerId);
+    if (s.interact === 'adjust') {
+      const L = lastLayouts[page], c = L.cells.find(x => x.i === i);
+      if (!c || !c.crop || s.fit !== 'cover') { toast('這張圖片完整顯示、沒有裁切，不需要調整構圖'); return; }
+      selected = i; const m = M(order[i]); zoomIn.value = m.zoom || 1;
+      const th = thumbs.get(order[i]), k = Math.max(c.w / th.width, c.h / th.height) * (m.zoom || 1);
+      panStart = { p: toLayout(e), px: m.px || 0, py: m.py || 0, ex: th.width * k - c.w, ey: th.height * k - c.h };
+      schedule(); return;
+    }
+    dragFrom = i; hoverTo = i; schedule();
+  });
+  pv.addEventListener('pointermove', e => {
+    if (panStart && selected != null) {
+      const p = toLayout(e), m = M(order[selected]);
+      m.px = panStart.ex > 0 ? Math.max(-1, Math.min(1, panStart.px - 2 * (p.x - panStart.p.x) / panStart.ex)) : 0;
+      m.py = panStart.ey > 0 ? Math.max(-1, Math.min(1, panStart.py - 2 * (p.y - panStart.p.y) / panStart.ey)) : 0;
+      schedule(); return;
+    }
+    if (dragFrom == null) { pv.style.cursor = hitIndex(e) != null ? (s.interact === 'adjust' ? 'move' : 'grab') : 'default'; return; }
+    const i = hitIndex(e); if (i !== hoverTo) { hoverTo = i; schedule(); }
+  });
+  pv.addEventListener('wheel', e => {
+    if (s.interact !== 'adjust' || selected == null) return;
+    e.preventDefault(); const m = M(order[selected]); m.zoom = Math.max(1, Math.min(3, (m.zoom || 1) * (e.deltaY < 0 ? 1.06 : 1 / 1.06))); zoomIn.value = m.zoom; schedule();
+  }, { passive: false });
   const endDrag = () => {
+    panStart = null;
     if (dragFrom == null) return;
     const a = dragFrom, b = hoverTo; dragFrom = hoverTo = null;
     if (b != null && a !== b) { [order[a], order[b]] = [order[b], order[a]]; batch.setOrder(order.slice()); toast(`已交換第 ${a + 1} 張與第 ${b + 1} 張`); }
     schedule();
   };
-  pv.addEventListener('pointerup', endDrag); pv.addEventListener('pointercancel', () => { dragFrom = hoverTo = null; schedule(); });
+  pv.addEventListener('pointerup', endDrag); pv.addEventListener('pointercancel', () => { dragFrom = hoverTo = null; panStart = null; schedule(); });
   window.addEventListener('resize', () => { if (root.isConnected) schedule(); });
 
-  // ── 檔案清單與輸出 ──
+  // ─── 檔案與輸出 ───
   const batch = createBatch({
-    accept: IMAGE_ACCEPT, hint: '選擇多張圖片，用 ↑ ↓ 或在預覽圖上拖曳調整順序', sortable: true, naming: false, startLabel: '確定，產生檔案',
+    accept: IMAGE_ACCEPT, hint: '選擇多張圖片；順序可在預覽圖上拖曳交換，或用清單的 ↑ ↓', sortable: true, naming: false, startLabel: '確定，產生檔案',
     filter: f => /^image\//.test(f.type) || /\.(heic|heif)$/i.test(f.name),
-    onChange: files => { order = files.slice(); for (const k of [...thumbs.keys()]) if (!files.includes(k)) { releaseCanvas(thumbs.get(k).source); thumbs.delete(k); } schedule(); },
-    validate: files => (files.length < 2 && s.mode !== 'sheet' ? '請至少加入兩張圖片' : ''),
+    onChange: async files => {
+      order = files.slice();
+      for (const k of [...thumbs.keys()]) if (!files.includes(k)) { releaseCanvas(thumbs.get(k).source); thumbs.delete(k); meta.delete(k); }
+      for (const f of files) await getThumb(f).catch(() => {});
+      renderMetaEditor(); schedule();
+    },
+    validate: files => (files.length < 2 && !['sheet', 'portfolio', 'grid'].includes(s.mode) ? '請至少加入兩張圖片' : ''),
     combine: async (files, ctx) => {
-      const base = sanitizeName(s.title || { grid: '拼貼', sheet: '作品總覽', long: '長圖' }[s.mode]);
-      const dims = [];
-      for (const f of files) { const th = await getThumb(f); dims.push([th.width, th.height]); }
+      const base = sanitizeName(s.title || { sheet: '作品總覽', portfolio: '作品集', long: '長圖' }[s.mode] || '拼貼');
+      const dims = []; for (const f of files) { const th = await getThumb(f); dims.push([th.width, th.height]); }
       const layouts = computeLayouts(dims);
-      if (s.mode === 'long' && (layouts[0].H > 32000 || layouts[0].W > 32000)) throw new Error('拼接後太長（超過 32000 像素），請減少圖片數量');
-      const full = async i => decodeImage(files[i]);
-      if (s.mode !== 'sheet') {
-        const c = await paint(layouts[0], files, async i => { const im = await full(i); ctx.itemProgress(i, 1); ctx.progress((i + 1) / files.length); return im; }, s);
-        const blob = await canvasToBlob(c, 'image/jpeg', 0.92); releaseCanvas(c);
+      if (layouts[0].plain && (layouts[0].H > 32000 || layouts[0].W > 32000)) throw new Error('拼接後太長（超過 32000 像素），請減少圖片數量');
+      const full = async i => { const im = await decodeImage(files[i]); ctx.itemProgress(i, 1); return im; };
+      if (!['sheet', 'portfolio'].includes(s.mode)) {
+        const c = await paintPage(layouts[0], full);
+        ctx.progress(0.9);
+        const blob = await canvasToBlob(c, 'image/jpeg', 0.93); releaseCanvas(c);
         return [{ name: base + '.jpg', blob }];
       }
       const PDFLib = await getPDFLib(), pdf = await PDFLib.PDFDocument.create();
       for (let p = 0; p < layouts.length; p++) {
         if (ctx.isCancelled()) throw new DOMException('取消', 'AbortError');
-        const L = layouts[p], start = L.start;
-        const c = await paint(L, files.slice(start, start + L.cells.length), async i => { const im = await full(start + i); ctx.itemProgress(start + i, 1); return im; }, s, 1, p === 0 ? s.title : '');
-        const blob = await canvasToBlob(c, 'image/jpeg', 0.88); releaseCanvas(c);
+        const L = layouts[p];
+        const c = await paintPage(L, full);
+        const blob = await canvasToBlob(c, 'image/jpeg', 0.9); releaseCanvas(c);
         const jpg = await pdf.embedJpg(new Uint8Array(await blob.arrayBuffer()));
         const ptW = L.W / 300 * 72, ptH = L.H / 300 * 72;
         pdf.addPage([ptW, ptH]).drawImage(jpg, { x: 0, y: 0, width: ptW, height: ptH });
@@ -214,6 +389,6 @@ export function render(root, t) {
     },
   });
 
-  root.append(h('div', { class: 'layout-2 collage-layout' }, h('div', {}, settings, h('div', { class: 'panel' }, batch.el)), previewPanel));
-  drawPreview();
+  root.append(h('div', { class: 'layout-2 collage-layout' }, h('div', {}, settings, h('div', { class: 'panel' }, batch.el), metaPanel), previewPanel));
+  syncFields(); drawPreview();
 }

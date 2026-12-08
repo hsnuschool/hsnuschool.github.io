@@ -21,7 +21,7 @@ export const TOOLS = [
   { id: 'rename', cat: 'img', icon: 'tag', title: '批次重新命名', desc: '依規則一次改好多個檔名', keywords: '檔名 命名 流水號', status: R, module: 'rename' },
   { id: 'exif', cat: 'privacy', icon: 'pin', title: '移除照片 GPS／EXIF', desc: '清除定位、拍攝裝置等附加資訊', keywords: '定位 隱私 metadata', status: R, module: 'exif-strip' },
   { id: 'img-crop', cat: 'img', icon: 'crop', title: '圖片裁切／旋轉', desc: '自由裁切、比例裁切、旋轉翻轉，可批次', keywords: '剪裁 轉向 鏡像', status: R, module: 'image-crop' },
-  { id: 'collage', cat: 'img', icon: 'grid', title: '圖片拼貼與作品排版', desc: '網格拼貼、作品縮圖總覽 PDF、長圖拼接', keywords: '拼貼 拼圖 長圖 截圖 作品集 縮圖 排版', status: R, module: 'collage' },
+  { id: 'collage', cat: 'img', icon: 'grid', title: '圖片拼貼與作品排版', desc: '等高排列、瀑布流、網格拼貼，作品集頁面 PDF、長圖', keywords: '拼貼 拼圖 長圖 截圖 作品集 備審 縮圖 排版 瀑布流 IG 簡報', status: R, module: 'collage' },
   { id: 'palette', cat: 'img', icon: 'drop', title: '色票擷取與配色', desc: '從圖片取主色、點選取色、配色建議', keywords: '顏色 配色 取色 色碼 色票', status: R, module: 'palette' },
   { id: 'bg-remove', cat: 'img', icon: 'magic', title: 'AI 圖片去背', desc: '本機開源模型去背', status: P, phase: 3 },
   // 浮水印
