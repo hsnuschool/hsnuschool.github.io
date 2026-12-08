@@ -70,8 +70,8 @@ function renderHome(query = '') {
         h('div', {}, h('b', {}, '0'), h('span', {}, '個檔案上傳')),
         h('div', {}, h('b', {}, '免費'), h('span', {}, '無廣告、無追蹤'))),
       h('div', { class: 'search' }, h('span', { html: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' }), input, h('kbd', {}, '/'))),
-    installCard(),
     h('div', { class: 'home' }, h('nav', { class: 'catnav', id: 'catnav', 'aria-label': '工具分類' }), h('div', { id: 'results' })),
+    installCard(),
   );
   renderResults(query);
 }

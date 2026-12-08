@@ -389,7 +389,7 @@ mark { background: #ffe58a; color: #111; border-radius: 2px; padding: 0 1px; }
 .chip-color:hover { outline: 2px solid #c0392b; }
 
 /* 首頁：加到主畫面 */
-.install-card { margin: 0 0 22px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: var(--accent-soft); border-radius: var(--radius); padding: 14px 18px; }
+.install-card { margin: 36px 0 8px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: var(--accent-soft); border-radius: var(--radius); padding: 14px 18px; }
 .install-card summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .install-card summary::-webkit-details-marker { display: none; }
 .install-card summary::after { content: '收起 ▴'; margin-left: auto; font-size: .82rem; color: var(--accent); }
