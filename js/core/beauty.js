@@ -69,17 +69,23 @@ function healSpot(data, w, h, cx, cy, rad) {
 }
 
 // 主處理：opts = { smooth 0–100, texture 0–100, bright 0–100, tone -50..50, warm -50..50, whole bool, strokes, spots }
+// opts.frame = { x, y, W, H }：img 是整張圖（W×H，可能已縮放）中從 (x, y) 開始的裁切區，用於放大檢視
 export function beautify(img, opts) {
-  const { width: w, height: h, data } = img, n = w * h, base = Math.min(w, h);
+  const { width: w, height: h, data } = img, n = w * h;
+  const fr = opts.frame || { x: 0, y: 0, W: w, H: h }, base = Math.min(fr.W, fr.H);
   const out = new Uint8ClampedArray(data);
-  // 遮罩
+  // 遮罩：auto 自動膚色、manual 只修塗抹處、whole 整張
+  const area = opts.area || (opts.whole ? 'whole' : 'auto');
   let mask;
-  if (opts.whole) mask = new Float32Array(n).fill(1);
+  if (area === 'whole') mask = new Float32Array(n).fill(1);
+  else if (area === 'manual') mask = new Float32Array(n);
   else mask = skinMask(data, w, h, Math.max(1, Math.round(base * 0.006)));
   for (const st of opts.strokes || []) {
-    const r = st.r * w, r2 = r * r;
+    const r = st.r * fr.W, r2 = r * r;
     for (const [nx, ny] of st.pts) {
-      const cx = nx * w, cy = ny * h, xa = Math.max(0, Math.floor(cx - r)), xb = Math.min(w - 1, Math.ceil(cx + r)), ya = Math.max(0, Math.floor(cy - r)), yb = Math.min(h - 1, Math.ceil(cy + r));
+      const cx = nx * fr.W - fr.x, cy = ny * fr.H - fr.y;
+      if (cx < -r || cy < -r || cx > w + r || cy > h + r) continue;
+      const xa = Math.max(0, Math.floor(cx - r)), xb = Math.min(w - 1, Math.ceil(cx + r)), ya = Math.max(0, Math.floor(cy - r)), yb = Math.min(h - 1, Math.ceil(cy + r));
       for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { const dd = (x - cx) ** 2 + (y - cy) ** 2; if (dd <= r2) { const f = 1 - Math.sqrt(dd) / r * 0.3; const p = y * w + x; mask[p] = st.add ? Math.max(mask[p], f) : Math.min(mask[p], 1 - f); } }
     }
   }
@@ -110,6 +116,19 @@ export function beautify(img, opts) {
       out[i] = r; out[i + 1] = g; out[i + 2] = b;
     }
   }
-  for (const sp of opts.spots || []) healSpot(out, w, h, sp.x * w, sp.y * h, Math.max(2, sp.r * w));
+  for (const sp of opts.spots || []) {
+    const cx = sp.x * fr.W - fr.x, cy = sp.y * fr.H - fr.y, rr = Math.max(2, sp.r * fr.W);
+    if (cx > -rr * 3 && cy > -rr * 3 && cx < w + rr * 3 && cy < h + rr * 3) healSpot(out, w, h, cx, cy, rr);
+  }
+  // 整張照片的亮度、對比、飽和度
+  const gb = (opts.gBright || 0) * 1.2, gc = 1 + (opts.gContrast || 0) / 100, gs = 1 + (opts.gSat || 0) / 100;
+  if (gb || gc !== 1 || gs !== 1) {
+    for (let i = 0; i < out.length; i += 4) {
+      let r = out[i], g = out[i + 1], b = out[i + 2];
+      r = (r - 128) * gc + 128 + gb; g = (g - 128) * gc + 128 + gb; b = (b - 128) * gc + 128 + gb;
+      if (gs !== 1) { const l = 0.299 * r + 0.587 * g + 0.114 * b; r = l + (r - l) * gs; g = l + (g - l) * gs; b = l + (b - l) * gs; }
+      out[i] = r; out[i + 1] = g; out[i + 2] = b;
+    }
+  }
   return { out, mask };
 }

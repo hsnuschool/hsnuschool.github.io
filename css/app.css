@@ -407,3 +407,5 @@ mark { background: #ffe58a; color: #111; border-radius: 2px; padding: 0 1px; }
 .warn-box { border-color: color-mix(in srgb, #d99a00 55%, var(--line)); background: color-mix(in srgb, #d99a00 9%, var(--surface)); }
 .warn-box ul { margin: 6px 0 0; padding-left: 1.2em; font-size: .9rem; line-height: 1.7; }
 .beauty-view { display: block; max-width: 100%; touch-action: none; cursor: crosshair; }
+.beauty-stage { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #e9edf2; min-height: 240px; display: grid; place-items: center; touch-action: none; }
+.beauty-stage .beauty-view { display: block; max-width: none; }
