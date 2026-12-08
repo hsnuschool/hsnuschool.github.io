@@ -43,7 +43,7 @@ const mixHex = (a, b, t) => { const p = c => [1, 3, 5].map(i => parseInt(c.slice
 export function render(root, t) {
   const s = {
     layout: 'museum', size: 'a6', cw: 120, ch: 80, landscape: true, font: 'sans', accent: '#1f5f99', ink: '#1a1d21', scale: 100,
-    border: false, quote: true, sep: '，', lineLen: 25, hairline: true,
+    border: false, quote: true, sep: '，', lineLen: 20, hairline: true,
     show: { cls: true, medium: true, size: true, year: true }, stMode: 'auto',
     qrScale: 70, qrPos: 'auto', qrFx: 0, qrFy: 0,
     bg: null, bgOpacity: 100,
@@ -137,7 +137,9 @@ export function render(root, t) {
       for (const l of res.out) { if (l.y + fs * 1.3 > yMax + fs * 0.5) { overflow = true; break; } g.fillText(l.t, l.x, l.y); }
       info0.blocks.push({ text: statement, size: fs, weight: 400, color: ink, align: 'left', after: 0, lh: 1.7, statement: true });
     };
-    const hair = (x0, y0, w, color = s.accent) => { if (!s.hairline || w <= 0) return; g.fillStyle = color; g.fillRect(x0, y0, w, Math.max(2, base * 0.0045)); };
+    // 分隔線：長度以整張卡片寬度計（0 = 沒有，100% = 左右貼齊卡片邊緣）
+    const hairW = () => W * s.lineLen / 100;
+    const hair = (x0, y0, w, color = s.accent) => { if (!s.hairline || w <= 0.5) return; x0 = Math.max(0, Math.min(x0, W - w)); g.fillStyle = color; g.fillRect(x0, y0, w, Math.max(2, base * 0.0045)); };
 
     const innerW = W - pad * 2, L0 = pad, bottom = H - pad;
     let yy = pad;
@@ -153,7 +155,7 @@ export function render(root, t) {
           yy += A * 1.45;
         }
         for (const d of details) yy = block(d, D, 400, sub, L0, yy, avoidQR(L0, innerW, yy, D)) + D * 0.45;
-        if (statement) { yy += D * 0.9; hair(L0, yy, innerW * s.lineLen / 100); yy += s.hairline ? D * 1.1 : 0; drawStatement(L0, W - pad, yy, bottom); }
+        if (statement) { yy += D * 0.9; hair(L0, yy, hairW()); yy += s.hairline && s.lineLen ? D * 1.1 : 0; drawStatement(L0, W - pad, yy, bottom); }
         break;
       }
       case 'gallery': {
@@ -177,7 +179,7 @@ export function render(root, t) {
         if (line) yy = block(line, D, 400, sub, L0, yy, avoidQR(L0, innerW, yy, D));
         const { lines, ts } = titleLines(T * 1.45, innerW);
         let ty = bottom - lines.length * ts * 1.15 + ts * 0.15;
-        hair(L0, ty - ts * 0.45, innerW * s.lineLen / 100);
+        hair(L0, ty - ts * 0.45, hairW());
         g.font = `700 ${ts}px ${F}`; g.fillStyle = ink; g.textAlign = 'left';
         lines.forEach(l => { g.fillText(l, L0, ty); ty += ts * 1.15; });
         info0.blocks.push({ text: lines.join('\n'), size: ts, weight: 700, color: ink, align: 'left', after: 0 });
@@ -189,7 +191,7 @@ export function render(root, t) {
         const who = [cls, name].filter(Boolean).join('　');
         if (who) yy = block(who, A, 500, ink, L0, yy, innerW, 'center') + A * 0.5;
         if (details.length) yy = block(details.join(s.sep), D, 400, sub, L0, yy, innerW, 'center') + D * 0.4;
-        if (statement) { yy += D * 0.9; const lw = innerW * s.lineLen / 100; hair(W / 2 - lw / 2, yy, lw); yy += s.hairline ? D * 1.2 : 0; drawStatement(L0, W - pad, yy, bottom); }
+        if (statement) { yy += D * 0.9; const lw = hairW(); hair(W / 2 - lw / 2, yy, lw); yy += s.hairline && s.lineLen ? D * 1.2 : 0; drawStatement(L0, W - pad, yy, bottom); }
         break;
       }
       case 'band': {
@@ -316,7 +318,7 @@ export function render(root, t) {
       field('文字顏色', h('input', { type: 'color', value: s.ink, oninput: e => { s.ink = e.target.value; schedule(); } })),
       field('強調色（線條、色塊）', h('input', { type: 'color', value: s.accent, oninput: e => { s.accent = e.target.value; schedule(); } })),
       field('資訊分隔', select([['，', '逗號（，）'], ['　', '空格'], ['｜', '直線（｜）'], ['・', '中點（・）']], s.sep, v => { s.sep = v; schedule(); })),
-      h('div', { class: 'field' }, h('span', {}, '分隔線長度'), rangeInput(s.lineLen, 5, 100, 5, v => { s.lineLen = v; schedule(); }, v => v + '%')),
+      h('div', { class: 'field' }, h('span', {}, '分隔線長度'), rangeInput(s.lineLen, 0, 100, 1, v => { s.lineLen = v; schedule(); }, v => (v ? v + '%' : '沒有'))),
       h('div', { class: 'field' }, h('span', {}, ' '), checkbox('分隔細線', s.hairline, v => { s.hairline = v; schedule(); }), checkbox('卡片外框', s.border, v => { s.border = v; schedule(); }), checkbox('作品名稱加《》', s.quote, v => { s.quote = v; schedule(); }))),
     h('div', { class: 'field', style: { marginTop: '6px' } }, h('span', {}, '顯示欄位'), showBox),
     h('h3', { style: { marginTop: '18px' } }, '底圖'),
