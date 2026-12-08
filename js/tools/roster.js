@@ -289,8 +289,8 @@ export function render(root, t) {
       for (let i = 0; i < pad; i++) grid.append(h('span', {}));
       for (const d = new Date(first); d.getMonth() === first.getMonth(); d.setDate(d.getDate() + 1)) {
         const k = key(d), inRange = d >= a && d <= b, cls = s.days.has(d.getDay());
-        const st = !inRange ? 'out' : cls ? (s.skip.has(k) ? 'skip' : 'on') : (s.extra.has(k) ? 'extra' : '');
-        const btn = h('button', { class: 'ro-d ' + st, title: st === 'skip' ? '已跳過' : st === 'extra' ? '補課' : '', onclick: () => {
+        const st = !inRange ? 'out' : cls ? (s.skip.has(k) ? 'ro-skip' : 'on') : (s.extra.has(k) ? 'extra' : '');
+        const btn = h('button', { class: 'ro-d ' + st, title: st === 'ro-skip' ? '已跳過' : st === 'extra' ? '補課' : '', onclick: () => {
           if (cls) s.skip.has(k) ? s.skip.delete(k) : s.skip.add(k); else s.extra.has(k) ? s.extra.delete(k) : s.extra.add(k);
           renderCal(); schedule();
         } }, String(d.getDate()));
