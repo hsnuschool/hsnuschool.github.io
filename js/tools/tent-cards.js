@@ -8,44 +8,76 @@ const COLUMNS = [
   { key: 'name', label: '姓名', aliases: ['名字', '貴賓', '與會者'] },
   { key: 'title', label: '職稱', aliases: ['職務', '身分', '頭銜'] },
   { key: 'org', label: '單位', aliases: ['班級', '組織', '機關', '學校', '公司'] },
+  { key: 'seat', label: '座號', aliases: ['號碼', '編號', '號'] },
 ];
 const SAMPLE = [
   { name: '王大明', title: '會長', org: '家長會' },
   { name: '林美華', title: '副會長', org: '家長會' },
-  { name: '陳志強', title: '委員', org: '二年九班家長' },
+  { name: '陳志強', title: '委員', org: '二年九班家長', seat: '' },
 ];
+const QUICK = {
+  parent: { label: '家長會（單位＋職稱在上方）', pos: 'top', top: '{org}　{title}' },
+  left: { label: '職稱在左側（校長、主任…）', pos: 'left', top: '{org}｜{title}' },
+  seat: { label: '學生座號在左側', pos: 'left', top: '{seat}' },
+  name: { label: '只有姓名', pos: 'none', top: '' },
+};
 const STYLES = [['classic', '經典（上方色帶）'], ['bar', '簡約（左側色條）'], ['plain', '純文字']];
 
 export function render(root, t) {
-  const s = { style: 'classic', font: 'sans', accent: '#1f5f99', nameScale: 100, top: '{org}　{title}', bottom: '', fold: 'equal', baseText: false, pi: 0 };
+  const s = { style: 'classic', font: 'sans', accent: '#1f5f99', nameScale: 100, pos: 'top', top: '{org}　{title}', bottom: '', fold: 'equal', baseText: false, seatSuffix: true, pi: 0 };
   root.append(toolHeader(t, { extra: '家長會、座談會、研習用的三角桌牌：一張 A4 橫印、沿虛線摺成三角形，前後兩面都看得到名字。匯入名單一次產生全部。' }));
 
   let table = null;
   table = createDataTable({ columns: COLUMNS, sample: SAMPLE, templateName: '桌牌名單範本', onChange: rows => { s.pi = Math.min(s.pi, Math.max(0, rows.length - 1)); if (table) schedule(); },
     hint: '只有姓名也可以；職稱、單位會顯示在名字上方的小字（可在右側調整）。' });
 
-  const fill = (tpl, r) => tpl.replace(/\{(\w+)\}/g, (m, k) => (r[k] || '').trim()).replace(/^[\s　]+|[\s　]+$/g, '').replace(/[　 ]{2,}/g, '　');
+  const fill = (tpl, r) => tpl.replace(/\{(\w+)\}/g, (m, k) => { const v = (r[k] || '').trim(); return k === 'seat' && v && s.seatSuffix && /^\d+$/.test(v) ? `${v.padStart(2, '0')} 號` : v; }).replace(/^[\s　]+|[\s　]+$/g, '').replace(/[　 ]{2,}/g, '　');
   // 摺法：三段高度（mm），總高 210
   const panels = () => (s.fold === 'tall' ? [80, 80, 50] : [70, 70, 70]);
 
+  const spaced = name => (name.length <= 3 && /^[\u3400-\u9fff]+$/.test(name) ? [...name].join(' ') : name);
   function drawFace(g, x, y, W, H, r) {
-    const F = FONTS[s.font], a = s.accent, pad = H * 0.1;
-    let top = y, left = x, innerW = W;
-    if (s.style === 'classic') { g.fillStyle = a; g.fillRect(x, y, W, H * 0.1); top = y + H * 0.1; }
-    if (s.style === 'bar') { g.fillStyle = a; g.fillRect(x + mm(14), y + H * 0.2, mm(3.5), H * 0.6); left = x + mm(10); innerW = W - mm(10); }
-    const cx = left + innerW / 2, availH = y + H - top;
-    const small = fill(s.top, r), bottom = fill(s.bottom, r), name = (r.name || '').trim();
+    const F = FONTS[s.font], a = s.accent;
+    let top = y;
+    if (s.style === 'classic') { g.fillStyle = a; g.fillRect(x, y, W, H * 0.055); top = y + H * 0.055; }
+    const padY = H * 0.15, areaT = top + padY, areaB = y + H - padY, areaH = areaB - areaT;
+    let L = x + mm(18); const R = x + W - mm(18);
+    if (s.style === 'bar') { g.fillStyle = a; g.fillRect(x + mm(14), areaT, mm(3), areaH); L = x + mm(26); }
+    const label = s.pos === 'none' ? '' : fill(s.top, r), sub = fill(s.bottom, r), name = spaced((r.name || '').trim());
+    const labelColor = s.style === 'plain' ? '#444' : a;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    const nameMax = availH * 0.52 * s.nameScale / 100;
-    const nameSize = fitFont(g, name.length <= 3 ? [...name].join(' ') : name, innerW - mm(40), nameMax, availH * 0.15, 700, F);
-    const smallSize = Math.min(availH * 0.15, nameMax * 0.38);
-    const blockH = (small ? smallSize * 1.5 : 0) + nameSize + (bottom ? smallSize * 1.5 : 0);
-    let yy = top + (availH - blockH) / 2;
-    if (small) { fitFont(g, small, innerW - mm(30), smallSize, smallSize * 0.5, 500, F); g.fillStyle = s.style === 'plain' ? '#333' : a; g.fillText(small, cx, yy + smallSize * 0.6); yy += smallSize * 1.5; }
-    g.font = `700 ${nameSize}px ${F}`; g.fillStyle = '#111';
-    g.fillText(name.length <= 3 ? [...name].join(' ') : name, cx, yy + nameSize / 2); yy += nameSize;
-    if (bottom) { fitFont(g, bottom, innerW - mm(30), smallSize * 0.85, smallSize * 0.4, 400, F); g.fillStyle = '#555'; g.fillText(bottom, cx, yy + smallSize * 0.9); }
-    void pad;
+    if (s.pos === 'left' && label) {
+      // 左側抬頭：可用「｜」分兩行
+      const lines = label.split(/\s*[｜|]\s*|\n/).filter(Boolean);
+      const labW = (R - L) * 0.28, lx = L + labW / 2;
+      let ls = Math.min(areaH * (lines.length === 1 ? 0.3 : 0.24), areaH * 0.75 / (lines.length * 1.35));
+      g.font = `600 ${ls}px ${F}`;
+      while (ls > mm(3) && lines.some(l => g.measureText(l).width > labW)) { ls *= 0.94; g.font = `600 ${ls}px ${F}`; }
+      const blockH = lines.length * ls * 1.35, cy = areaT + areaH / 2;
+      g.fillStyle = labelColor;
+      lines.forEach((l, k) => g.fillText(l, lx, cy - blockH / 2 + ls * 1.35 * (k + 0.5)));
+      const dx = L + labW + mm(6);
+      g.fillStyle = labelColor; g.globalAlpha = 0.35; g.fillRect(dx, areaT + areaH * 0.12, mm(0.6), areaH * 0.76); g.globalAlpha = 1;
+      const nL = dx + mm(8), nW = R - nL, ncx = nL + nW / 2;
+      const nameMax = areaH * (sub ? 0.6 : 0.78) * s.nameScale / 100;
+      const ns = fitFont(g, name, nW, nameMax, areaH * 0.2, 700, F);
+      const subS = sub ? Math.max(mm(3.5), ns * 0.3) : 0, gap = sub ? subS * 0.9 : 0;
+      const tot = ns + (sub ? gap + subS : 0); let yy = areaT + (areaH - tot) / 2;
+      g.fillStyle = '#111'; g.fillText(name, ncx, yy + ns / 2); yy += ns + gap;
+      if (sub) { fitFont(g, sub, nW, subS, subS * 0.5, 400, F); g.fillStyle = '#555'; g.fillText(sub, ncx, yy + subS / 2); }
+      return;
+    }
+    // 小字在上方
+    const cx = (L + R) / 2, w = R - L;
+    const nameMax = areaH * (label && sub ? 0.54 : label || sub ? 0.64 : 0.8) * s.nameScale / 100;
+    const ns = fitFont(g, name, w, nameMax, areaH * 0.2, 700, F);
+    const ls = label ? Math.max(mm(4), ns * 0.32) : 0, subS = sub ? Math.max(mm(3.5), ns * 0.28) : 0;
+    const gap1 = label ? ls * 0.95 : 0, gap2 = sub ? subS * 0.95 : 0;
+    const tot = (label ? ls + gap1 : 0) + ns + (sub ? gap2 + subS : 0);
+    let yy = areaT + (areaH - tot) / 2;
+    if (label) { fitFont(g, label, w, ls, ls * 0.5, 600, F); g.fillStyle = labelColor; g.fillText(label, cx, yy + ls / 2); yy += ls + gap1; }
+    g.font = `700 ${ns}px ${F}`; g.fillStyle = '#111'; g.fillText(name, cx, yy + ns / 2); yy += ns + gap2;
+    if (sub) { fitFont(g, sub, w, subS, subS * 0.5, 400, F); g.fillStyle = '#555'; g.fillText(sub, cx, yy + subS / 2); }
   }
   function drawPage(g, W, H, r) {
     const [p1, p2, p3] = panels().map(mm);
@@ -80,6 +112,9 @@ export function render(root, t) {
     pg.textContent = table.rows.length ? `${s.pi + 1} / ${table.rows.length}` : '範例';
   }
 
+  const topIn = h('input', { type: 'text', value: s.top, oninput: e => { s.top = e.target.value; schedule(); } });
+  const posSel = select([['top', '名字上方'], ['left', '名字左側'], ['none', '不顯示']], s.pos, v => { s.pos = v; schedule(); });
+  const quickSel = select(Object.entries(QUICK).map(([k, v]) => [k, v.label]), 'parent', k => { const q = QUICK[k]; s.pos = q.pos; s.top = q.top; posSel.value = q.pos; topIn.value = q.top; schedule(); });
   const settings = h('div', { class: 'panel' },
     h('h3', { style: { marginTop: 0 } }, '樣式'),
     h('div', { class: 'fields' },
@@ -87,11 +122,13 @@ export function render(root, t) {
       field('字型', select([['sans', '黑體'], ['serif', '明體'], ['kai', '楷體']], s.font, v => { s.font = v; schedule(); })),
       field('主色', h('input', { type: 'color', value: s.accent, oninput: e => { s.accent = e.target.value; schedule(); } })),
       h('div', { class: 'field' }, h('span', {}, '名字大小'), rangeInput(s.nameScale, 60, 130, 5, v => { s.nameScale = v; schedule(); }, v => v + '%')),
-      field('名字上方小字', h('input', { type: 'text', value: s.top, oninput: e => { s.top = e.target.value; schedule(); } }), { wide: true }),
+      h('div', { class: 'field wide' }, h('span', {}, '常用格式'), quickSel),
+      h('div', { class: 'field' }, h('span', {}, '抬頭位置'), posSel),
+      field('抬頭文字', topIn, { wide: true }),
       field('名字下方小字（選填）', h('input', { type: 'text', value: s.bottom, placeholder: '例如：115 學年度第一次家長代表大會', oninput: e => { s.bottom = e.target.value; schedule(); } }), { wide: true }),
       field('摺法', select([['equal', '三等分（正三角形，最常見）'], ['tall', '高一點（8 + 8 + 5 公分）']], s.fold, v => { s.fold = v; schedule(); })),
       h('div', { class: 'field' }, h('span', {}, ' '), checkbox('底座印上摺法提示', s.baseText, v => { s.baseText = v; schedule(); }))),
-    h('p', { class: 'muted', style: { fontSize: '.82rem' } }, '小字可用 {org}（單位）、{title}（職稱）、{name}（姓名），也可以直接打固定文字。兩個字或三個字的名字會自動加大字距。'),
+    h('p', { class: 'muted', style: { fontSize: '.82rem' } }, '抬頭可用 {org}（單位）、{title}（職稱）、{seat}（座號，會顯示成「05 號」），也可以直接打固定文字，例如「校長」。放在左側時，用「｜」分成兩行，例如 {org}｜{title}。兩、三個字的中文名字會自動加大字距。'),
     h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: async () => {
       if (!table.rows.length) { toast('請先匯入或輸入名單'); return; }
       toast('產生中…');
