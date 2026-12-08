@@ -399,6 +399,11 @@ export function render(root, t) {
     h('div', { class: 'panel collage-pv' },
       h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h3', { style: { margin: 0 } }, '卡片預覽'), pager),
       h('div', { class: 'ec-box' }, cardCv), pvInfo,
+      h('div', { class: 'actions ec-dl' }, h('b', {}, '下載：'),
+        h('button', { class: 'btn primary small', onclick: exportPdf }, 'PDF（列印）'),
+        h('button', { class: 'btn small', onclick: exportWord }, 'Word'),
+        h('button', { class: 'btn small', onclick: exportSvg }, 'Illustrator（SVG）'),
+        h('button', { class: 'btn small', onclick: exportPng }, '圖片 PNG')),
       h('h3', { style: { marginTop: '16px' } }, '列印版面'), h('div', { class: 'ec-box' }, sheetCv), sheetInfo)));
   window.addEventListener('resize', () => { if (root.isConnected) schedule(); });
   schedule();
