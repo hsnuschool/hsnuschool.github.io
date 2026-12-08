@@ -359,3 +359,7 @@ mark { background: #ffe58a; color: #111; border-radius: 2px; padding: 0 1px; }
 .meta-thumb { width: 64px; height: 64px; border-radius: 6px; background: var(--surface-2) center/cover no-repeat; border: 1px solid var(--line); }
 .meta-fields { display: flex; flex-direction: column; gap: 6px; }
 .meta-fields input, .meta-fields textarea { min-height: 38px; padding: 7px 10px; font-size: 15px; }
+.site-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.site-card { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); text-decoration: none; background: var(--surface); }
+.site-card:hover { border-color: var(--accent); }
+.site-card small { color: var(--muted, #5b6b7c); font-size: .8rem; line-height: 1.4; }

@@ -118,5 +118,35 @@ export function render(root, t) {
         h('button', { class: 'btn', onclick: exportCard }, '儲存色票圖…'),
         h('button', { class: 'btn', onclick: async () => { if (!colors.length) return; try { await navigator.clipboard.writeText(colors.map(c => rgbToHex(...c.rgb)).join(', ')); toast('已複製全部色碼'); } catch { toast('無法複製', 'err'); } } }, '複製全部色碼')),
       h('h3', { style: { marginTop: '20px' } }, '配色建議'), harmBox)));
+  root.append(inspiration());
   drawHarm();
+}
+
+// 外部配色靈感網站（只是連結，本站不傳送任何資料）
+const SITES = [
+  ['配色工具', [
+    ['Adobe Color', 'https://color.adobe.com/zh/create/color-wheel', '色輪配色規則、從圖片取色、色盲檢查，最專業'],
+    ['Coolors', 'https://coolors.co/', '按空白鍵快速產生配色，可鎖定喜歡的顏色'],
+    ['Paletton', 'https://paletton.com/', '經典色輪工具，看單色、互補、三角配色'],
+    ['Colormind', 'http://colormind.io/', 'AI 從照片、電影、名畫學來的配色'],
+  ]],
+  ['配色靈感', [
+    ['Color Hunt', 'https://colorhunt.co/', '設計師精選的四色組合，每天更新'],
+    ['Khroma', 'https://www.khroma.co/', 'AI 依你挑的喜好顏色無限推薦配色'],
+    ['Adobe Color 趨勢', 'https://color.adobe.com/zh/trends', 'Behance 熱門作品的流行配色'],
+  ]],
+  ['東方傳統色', [
+    ['NIPPON COLORS 日本傳統色', 'https://nipponcolors.com/', '250 種日本傳統色，畫面很美，適合上課展示'],
+    ['和色大辞典', 'https://www.colordic.org/w', '460 多種和色，附 RGB／CMYK 色碼'],
+    ['中國傳統色', 'https://colors.xiaoxiaodong.ai/', '742 種中國傳統色卡，附配色推薦'],
+  ]],
+];
+function inspiration() {
+  return h('div', { class: 'panel' },
+    h('h3', { style: { marginTop: 0 } }, '配色靈感網站'),
+    h('p', { class: 'muted', style: { fontSize: '.85rem' } }, '以下是外部網站（會另開新分頁），本站不會傳送你的圖片或任何資料。'),
+    ...SITES.map(([group, list]) => h('div', { style: { marginTop: '12px' } },
+      h('div', { class: 'muted', style: { fontSize: '.8rem', fontWeight: 700, marginBottom: '6px' } }, group),
+      h('div', { class: 'site-grid' }, ...list.map(([name, url, desc]) =>
+        h('a', { class: 'site-card', href: url, target: '_blank', rel: 'noopener noreferrer' }, h('b', {}, name, ' ↗'), h('small', {}, desc)))))));
 }
