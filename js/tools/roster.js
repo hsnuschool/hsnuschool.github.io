@@ -313,34 +313,35 @@ export function render(root, t) {
   const lo = el => (listOnly.push(el), el), go = el => (gridOnly.push(el), el);
   const styleSync = () => {
     const gm = s.mtgStyle === 'grid';
+    mtgBox?.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('on', b.dataset.preset === s.mtgPreset));
     listOnly.forEach(e => e.classList.toggle('hidden', gm)); gridOnly.forEach(e => e.classList.toggle('hidden', !gm)); styleSel.value = s.mtgStyle;
     // 會議格式用「會議」字樣，研習格式用「研習」字樣
     const lab = (el, txt, ph) => { if (!el) return; const sp = el.closest('.field')?.querySelector('span'); if (sp) sp.textContent = txt; el.placeholder = ph; };
     lab(t1In, gm ? '標題第一行（會議名稱）' : '標題第一行（研習名稱）', gm ? '例如：115 學年度第 2 學期第 1 次班務會議' : '例如：師大附中美術班教師研習簽到表');
     lab(t2In, '標題第二行（選填）', gm ? '例如：藝術領域教學研究會簽到表' : '例如：宇宙寫生—臺華朗機工');
-    if (t.id === 'meeting-sign') { const h1 = root.querySelector('h1'); if (h1) h1.textContent = gm ? '會議簽到表' : '研習簽到表'; }
+    if (t.id === 'meeting-sign') { const h1 = root.querySelector('h1'); if (h1) h1.textContent = gm ? '會議簽到表' : s.mtgPreset === 'teacher' ? '教師研習簽到表' : s.mtgPreset === 'general' ? '一般研習簽到表' : '研習簽到表'; }
   };
-  const styleSel = select([['grid', '會議格式（姓名＋簽名格，一列 2～3 位）'], ['list', '研習格式（一列一人：項次、姓名、簽名…）']], s.mtgStyle, v => { s.mtgStyle = v; styleSync(); s.pi = 0; schedule(); });
+  const styleSel = select([['grid', '會議格式（姓名＋簽名格，一列 2～3 位）'], ['list', '研習格式（一列一人：項次、姓名、簽名…）']], s.mtgStyle, v => { s.mtgStyle = v; s.mtgPreset = v === 'grid' ? 'meeting' : s.mtgPreset === 'meeting' ? 'general' : s.mtgPreset; styleSync(); s.pi = 0; schedule(); });
   const mtgColsSel = select([['sign', '簽名'], ['sign2', '簽到'], ['inout', '簽到＋簽退'], ['time', '到達時間＋簽名']], s.mtgCols, v => { s.mtgCols = v; schedule(); });
   const noRemarkCb = h('input', { type: 'checkbox', onchange: e => { s.noRemark = e.target.checked; schedule(); } });
   const presetFns = {};
   const preset = (label, fn, key) => { if (key) presetFns[key] = fn; return h('button', { class: 'btn small', 'data-preset': key || '', onclick: () => { fn(); mtgColsSel.value = s.mtgCols; noRemarkCb.checked = s.noRemark; renderCols(); styleSync(); s.pi = 0; schedule(); } }, label); };
   const setShow = on => { for (const k of ['項次', '單位／處室', '職稱', '姓名', '身分證字號']) s.show[k] = on.includes(k); };
-  const mtgBox = h('div', { class: 'hidden' },
+  const mtgBox = h('div', { class: 'hidden mtg-box' },
     h('div', { class: 'field' }, h('span', {}, '常用格式（點一下套用）'), h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
-      preset('① 會議簽到表', () => { s.mtgStyle = 'grid'; useSample('meeting'); }, 'meeting'),
-      preset('② 教師研習（含身分證字號）', () => { useSample('teacher'); s.mtgStyle = 'list'; setShow(['項次', '姓名', '身分證字號']); s.mtgCols = 'sign2'; s.noRemark = true; }, 'teacher'),
-      preset('③ 一般研習', () => { useSample('general'); s.mtgStyle = 'list'; setShow(['項次', '單位／處室', '職稱', '姓名']); s.mtgCols = 'sign'; s.noRemark = false; }, 'general'))),
+      preset('① 會議簽到表', () => { s.mtgStyle = 'grid'; useSample('meeting'); s.mtgPreset = 'meeting'; }, 'meeting'),
+      preset('② 教師研習（含身分證字號）', () => { useSample('teacher'); s.mtgPreset = 'teacher'; s.mtgStyle = 'list'; setShow(['項次', '姓名', '身分證字號']); s.mtgCols = 'sign2'; s.noRemark = true; }, 'teacher'),
+      preset('③ 一般研習', () => { useSample('general'); s.mtgPreset = 'general'; s.mtgStyle = 'list'; setShow(['項次', '單位／處室', '職稱', '姓名']); s.mtgCols = 'sign'; s.noRemark = false; }, 'general'))),
     h('div', { class: 'fields' }, field('版型', styleSel, { wide: true })),
     h('div', { class: 'fields' },
       field('標題第一行（研習／會議名稱）', t1In = h('input', { type: 'text', placeholder: '例如：師大附中美術班教師研習簽到表', oninput: e => { s.mtgName = e.target.value; schedule(); } }), { wide: true }),
       field('標題第二行（主題，選填）', t2In = h('input', { type: 'text', placeholder: '例如：宇宙寫生—臺華朗機工', oninput: e => { s.mtgTopic = e.target.value; schedule(); } }), { wide: true }),
       field('日期', h('input', { type: 'date', oninput: e => { s.mtgDate = e.target.value; schedule(); } })),
+      field('地點', plIn = h('input', { type: 'text', placeholder: '例如：圖書館 4F 視聽室', oninput: e => { s.mtgPlace = e.target.value; schedule(); } })),
       field('開始時間', h('input', { type: 'time', oninput: e => { s.mtgT1 = e.target.value; schedule(); } })),
       field('結束時間', h('input', { type: 'time', oninput: e => { s.mtgT2 = e.target.value; schedule(); } })),
-      field('地點', plIn = h('input', { type: 'text', placeholder: '例如：圖書館 4F 視聽室', oninput: e => { s.mtgPlace = e.target.value; schedule(); } })),
       field('主持人／講師（選填）', hoIn = h('input', { type: 'text', oninput: e => { s.mtgHost = e.target.value; schedule(); } })),
-      field('出席人員（選填）', atIn = h('input', { type: 'text', placeholder: '例如：美術班全體教師', oninput: e => { s.mtgAttend = e.target.value; schedule(); } }), { wide: true }),
+      field('出席人員（選填）', atIn = h('input', { type: 'text', placeholder: '例如：美術班全體教師', oninput: e => { s.mtgAttend = e.target.value; schedule(); } })),
       lo(field('簽名欄', mtgColsSel)),
       lo(field('空白列數（沒匯入名單時）', numberInput(s.mtgBlank, { min: 5, max: 2000 }, v => { if (v >= 5) { s.mtgBlank = v; schedule(); } })))),
     lo(h('label', { class: 'check' }, noRemarkCb, ' 不要備註欄')),
@@ -419,24 +420,26 @@ export function render(root, t) {
   const blankBox = h('div', { class: 'fields hidden' },
     field('欄位數', numberInput(s.blankCols, { min: 1, max: 30 }, v => { if (v > 0) { s.blankCols = v; schedule(); } })),
     field('欄位標題（選填，用逗號分開）', h('input', { type: 'text', placeholder: '例如：作業1, 作業2, 小考, 報告', oninput: e => { s.blankHead = e.target.value; schedule(); } }), { wide: true }));
-  let clsTitle;
+  let h3Paper, paperRow, sampleRow;
+  let clsTitle, hNames, hTable, kindRow, hTitle, titleFields;
   let rowsTouched = false;
   const rowsIn = numberInput(s.perPageRows, { min: 5, max: 60 }, v => { if (v >= 5) { rowsTouched = true; s.perPageRows = v; schedule(); } });
   const settings = h('div', { class: 'panel' },
-    h('h3', { style: { marginTop: 0 } }, '1. 班級名單'),
-    h('div', { class: 'row' }, h('button', { class: 'btn primary small', onclick: () => file.click() }, '匯入 Excel（可多個分頁）'), h('button', { class: 'btn small', onclick: () => { s.sheets = [{ name: '範例班級', rows: parseCSV(SAMPLE) }]; afterLoad(); } }, '用範例試試看'), file),
+    hNames = h('h3', { style: { marginTop: 0 } }, '1. 班級名單'),
+    sampleRow = h('div', { class: 'row' }, h('button', { class: 'btn primary small', onclick: () => file.click() }, '匯入 Excel（可多個分頁）'), h('button', { class: 'btn small', onclick: () => { s.sheets = [{ name: '範例班級', rows: parseCSV(SAMPLE) }]; afterLoad(); } }, '用範例試試看'), file),
     paste, sheetInfo,
     h('div', { class: 'field', style: { marginTop: '10px' } }, h('span', {}, '要印出的欄位（敏感資料請不要勾）'), colsBox),
-    h('h3', { style: { marginTop: '18px' } }, '2. 表格'),
-    h('div', { class: 'fields' }, field('種類', kindSel)), signBox, mtgBox, blankBox,
-    h('div', { class: 'fields' },
+    hTable = h('h3', { style: { marginTop: '18px' } }, '2. 表格'),
+    kindRow = h('div', { class: 'fields' }, field('種類', kindSel)), signBox, mtgBox, blankBox,
+    h3Paper = h('h3', { class: 'hidden', style: { marginTop: '18px' } }, ''),
+    paperRow = h('div', { class: 'fields' },
       field('紙張', select([['a4p', 'A4 直式'], ['a4l', 'A4 橫式'], ['b4l', 'B4 橫式'], ['a3l', 'A3 橫式'], ['a3p', 'A3 直式']], s.paper, v => { s.paper = v; schedule(); })),
       field('每頁列數', rowsIn),
       field('姓名欄寬（mm）', numberInput(s.nameW, { min: 14, max: 50 }, v => { if (v > 0) { s.nameW = v; schedule(); } })),
       field('備註欄寬（mm）', numberInput(s.remarkW, { min: 10, max: 80 }, v => { if (v > 0) { s.remarkW = v; schedule(); } })),
       field('字型', select([['sans', '黑體'], ['serif', '明體'], ['kai', '楷體']], s.font, v => { s.font = v; schedule(); }))),
-    h('h3', { style: { marginTop: '18px' } }, '3. 標題'),
-    h('div', { class: 'fields' },
+    hTitle = h('h3', { style: { marginTop: '18px' } }, '3. 標題'),
+    titleFields = h('div', { class: 'fields' },
       clsTitle = field('班級名稱（空白＝用分頁名稱）', h('input', { type: 'text', placeholder: '例如：二年九班', oninput: e => { s.title = e.target.value; schedule(); } })),
       field('課程', h('input', { type: 'text', placeholder: '例如：美術', oninput: e => { s.course = e.target.value; schedule(); } })),
       field('學期', h('input', { type: 'text', placeholder: '例如：115 學年度第一學期', oninput: e => { s.term = e.target.value; schedule(); } })),
@@ -497,6 +500,17 @@ export function render(root, t) {
 
   if (s.kind === 'meeting') { signBox.classList.add('hidden'); mtgBox.classList.remove('hidden'); clsTitle.classList.add('hidden'); renderCols(); }
   styleSync();
+  // 會議／研習簽到表專用入口：格式與標題放最上面，名單改為選填，班級標題區塊不需要
+  if (t.id === 'meeting-sign') {
+    kindRow.classList.add('hidden'); hTitle.classList.add('hidden'); titleFields.classList.add('hidden');
+    hNames.textContent = '2. 與會名單（選填：可匯入 Excel 或貼上）'; hNames.style.marginTop = '22px';
+    hTable.textContent = '1. 格式與標題'; hTable.style.marginTop = '0';
+    settings.prepend(hTable, mtgBox);
+    h3Paper.textContent = '3. 紙張與欄寬'; h3Paper.classList.remove('hidden');
+    sampleRow.querySelectorAll('button')[1]?.classList.add('hidden');
+    paste.placeholder = '從 Excel 複製與會名單貼在這裡（第一列是標題，例如：姓名、職稱、單位）；不填就印空白簽到表';
+    const desc = root.querySelector('.tool-head p, header p, h1 + p'); if (desc) desc.textContent = '會議簽到表、教師研習簽到表（含身分證字號）、一般研習簽到表。先用美術班範本填好，直接修改標題、時間、地點即可；可匯入或貼上與會名單，人數不限自動分頁。PDF、Word、Excel 都能下載，資料只在你的裝置上處理。';
+  }
   // 網址可指定格式：#tool-meeting-sign?f=meeting／teacher／general；預設是會議簽到表（美術班範本）
   if (isMtg()) { const f = (location.hash.match(/[?&]f=(\w+)/) || [])[1]; settings.querySelector(`[data-preset="${presetFns[f] ? f : 'meeting'}"]`)?.click(); }
   root.append(h('div', { class: 'layout-2' }, settings,
