@@ -15,7 +15,8 @@ export async function makeTableDocx(pages, { wMm, hMm, mMm = 10, font = 'sans' }
   // 依字數縮小字級，避免換行（全形字約 1 個字級寬，半形約 0.55）
   const fitPt = (t, wM, max) => { const units = [...String(t)].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 1 : 0.55), 0); return Math.max(6, Math.min(max, Math.floor(((wM - 4) * 0.92 / 0.3528 / Math.max(1, units)) * 2) / 2)); };
   const pageXml = (p, last) => {
-    let out = `<w:p>${pPr('center', 60)}${run(p.title, 16, { bold: true })}</w:p>`;
+    let out = `<w:p>${pPr('center', p.subtitle ? 20 : 60)}${run(p.title, 16, { bold: true })}</w:p>`;
+    if (p.subtitle) out += `<w:p>${pPr('center', 60)}${run(p.subtitle, 14, { bold: true })}</w:p>`;
     const tabs = `<w:tabs><w:tab w:val="left" w:pos="${tw(textW / 2)}"/><w:tab w:val="right" w:pos="${tw(textW)}"/></w:tabs>`;
     (p.lines || []).forEach((ln, i) => {
       const parts = ln.filter(v => v != null);
@@ -28,10 +29,10 @@ export async function makeTableDocx(pages, { wMm, hMm, mMm = 10, font = 'sans' }
     const head = `<w:tr><w:trPr><w:trHeight w:val="${tw(p.headHMm)}" w:hRule="exact"/><w:tblHeader/></w:trPr>${p.cols.map(c => cell(c, { xml: `<w:p>${pPr('center')}${run(c.head, 9.5, { bold: true })}${c.sub ? '<w:r><w:br/></w:r>' + run(c.sub, 8, { color: '555555' }) : ''}</w:p>` }, 'EEF2F6')).join('')}</w:tr>`;
     const body = p.rows.map((r, ri) => `<w:tr><w:trPr><w:trHeight w:val="${tw(p.rowHs ? p.rowHs[ri] : p.rowHMm)}" w:hRule="${p.rowHs ? 'atLeast' : 'exact'}"/><w:cantSplit/></w:trPr>${p.cols.map((c, ci) => {
       const v = r[ci] || {};
-      if (v.mark) return cell(c, { top: true, xml: `<w:p>${pPr('left')}${run(v.mark, 7, { bold: true, color: '8A5A00', shade: 'FFF3CD' })}</w:p>` }, ri % 2 ? 'F6F8FA' : null);
-      return cell(c, { xml: `<w:p>${pPr(c.align === 'left' ? 'left' : 'center')}${v.t ? run(v.t, v.wrap ? 11 : fitPt(v.t, c.wMm, v.small ? 8.5 : 11), { bold: v.bold, color: v.color }) : ''}</w:p>` }, ri % 2 ? 'F6F8FA' : null);
+      if (v.mark) return cell(c, { top: true, xml: `<w:p>${pPr('left')}${run(v.mark, 7, { bold: true, color: '8A5A00', shade: 'FFF3CD' })}</w:p>` }, ri % 2 && !p.plain ? 'F6F8FA' : null);
+      return cell(c, { xml: `<w:p>${pPr(c.align === 'left' ? 'left' : 'center')}${v.t ? run(v.t, v.wrap ? 11 : fitPt(v.t, c.wMm, v.small ? 8.5 : 11), { bold: v.bold, color: v.color }) : ''}</w:p>` }, ri % 2 && !p.plain ? 'F6F8FA' : null);
     }).join('')}</w:tr>`).join('');
-    out += `<w:tbl><w:tblPr><w:tblW w:w="${tw(p.cols.reduce((a, c) => a + c.wMm, 0))}" w:type="dxa"/><w:tblLayout w:type="fixed"/>${border}<w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${head}${body}</w:tbl>`;
+    out += `<w:tbl><w:tblPr><w:tblW w:w="${tw(p.cols.reduce((a, c) => a + c.wMm, 0))}" w:type="dxa"/><w:tblLayout w:type="fixed"/>${border}<w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid}</w:tblGrid>${p.noHead ? '' : head}${body}</w:tbl>`;
     if (!last) out += '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>';
     else out += '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>';
     return out;
