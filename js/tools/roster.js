@@ -17,7 +17,7 @@ const SAMPLE = `座號\t姓名\t身分別\t備註
 export function render(root, t) {
   const s = {
     sheets: [], kind: 'sign', weeks: 18, perPageWeeks: 6, perPageRows: 25, paper: 'a4p', start: '', end: '', dateMode: 'blank', days: new Set(), skip: new Set(), extra: new Set(), title: '', course: '', teacher: '', term: '',
-    blankCols: 6, blankHead: '', mtgName: '', mtgTopic: '', mtgDate: '', mtgT1: '', mtgT2: '', mtgPlace: '', mtgHost: '', mtgCols: 'sign', mtgBlank: 40, mtgStyle: 'list', mtgAttend: '', noRemark: false, gridPer: 2, gridH: 22, gridNames: '', gridExtra: 0, gridMin: 10, roleCol: false, roles: {}, duty: false, dutyN: 2, dutyStart: 1, remarkW: 26, nameW: 24, font: 'sans', pi: 0, show: {},
+    blankCols: 6, blankHead: '', mtgName: '', mtgTopic: '', mtgDate: '', mtgT1: '', mtgT2: '', mtgPlace: '', mtgHost: '', mtgCols: 'sign', mtgBlank: 40, mtgStyle: 'grid', mtgAttend: '', noRemark: false, gridPer: 2, gridH: 22, gridNames: '', gridExtra: 0, gridMin: 10, roleCol: false, roles: {}, duty: false, dutyN: 2, dutyStart: 1, remarkW: 26, nameW: 24, font: 'sans', pi: 0, show: {},
   };
   if (t.id === 'meeting-sign') { s.kind = 'meeting'; s.perPageRows = 20; }
   root.append(toolHeader(t, { extra: '匯入班級名單（Excel 可多個分頁，一頁一班），產生 18 週上課簽到表、研習／會議簽到表或空白名條，自動分頁、簽名格夠大，最後留備註欄。特殊身分等欄位預設隱藏，不會印出；名單只在你的電腦上處理。' }));
@@ -308,16 +308,16 @@ export function render(root, t) {
     lab(t2In, '標題第二行（選填）', gm ? '例如：藝術領域教學研究會簽到表' : '例如：宇宙寫生—臺華朗機工');
     if (t.id === 'meeting-sign') { const h1 = root.querySelector('h1'); if (h1) h1.textContent = gm ? '會議簽到表' : '研習簽到表'; }
   };
-  const styleSel = select([['list', '名單式（一列一人：項次、姓名、簽名…）'], ['grid', '名牌格式（姓名＋簽名格，一列 2～3 位，會議出席用）']], s.mtgStyle, v => { s.mtgStyle = v; styleSync(); s.pi = 0; schedule(); });
+  const styleSel = select([['grid', '會議格式（姓名＋簽名格，一列 2～3 位）'], ['list', '研習格式（一列一人：項次、姓名、簽名…）']], s.mtgStyle, v => { s.mtgStyle = v; styleSync(); s.pi = 0; schedule(); });
   const mtgColsSel = select([['sign', '簽名'], ['sign2', '簽到'], ['inout', '簽到＋簽退'], ['time', '到達時間＋簽名']], s.mtgCols, v => { s.mtgCols = v; schedule(); });
   const noRemarkCb = h('input', { type: 'checkbox', onchange: e => { s.noRemark = e.target.checked; schedule(); } });
   const preset = (label, fn) => h('button', { class: 'btn small', onclick: () => { fn(); mtgColsSel.value = s.mtgCols; noRemarkCb.checked = s.noRemark; renderCols(); styleSync(); s.pi = 0; schedule(); } }, label);
   const setShow = on => { for (const k of ['項次', '單位／處室', '職稱', '姓名', '身分證字號']) s.show[k] = on.includes(k); };
   const mtgBox = h('div', { class: 'hidden' },
     h('div', { class: 'field' }, h('span', {}, '常用格式（點一下套用）'), h('div', { class: 'row', style: { gap: '6px', flexWrap: 'wrap' } },
-      preset('一般研習', () => { s.mtgStyle = 'list'; setShow(['項次', '單位／處室', '職稱', '姓名']); s.mtgCols = 'sign'; s.noRemark = false; }),
-      preset('講座（項次、姓名、身分證字號、簽到）', () => { s.mtgStyle = 'list'; setShow(['項次', '姓名', '身分證字號']); s.mtgCols = 'sign2'; s.noRemark = true; }),
-      preset('會議出席（姓名＋簽名格）', () => { s.mtgStyle = 'grid'; }))),
+      preset('① 會議簽到表', () => { s.mtgStyle = 'grid'; }),
+      preset('② 教師研習（含身分證字號）', () => { s.mtgStyle = 'list'; setShow(['項次', '姓名', '身分證字號']); s.mtgCols = 'sign2'; s.noRemark = true; }),
+      preset('③ 一般研習', () => { s.mtgStyle = 'list'; setShow(['項次', '單位／處室', '職稱', '姓名']); s.mtgCols = 'sign'; s.noRemark = false; }))),
     h('div', { class: 'fields' }, field('版型', styleSel, { wide: true })),
     h('div', { class: 'fields' },
       field('標題第一行（研習／會議名稱）', t1In = h('input', { type: 'text', placeholder: '例如：師大附中美術班講座簽到表', oninput: e => { s.mtgName = e.target.value; schedule(); } }), { wide: true }),
@@ -483,6 +483,7 @@ export function render(root, t) {
   }
 
   if (s.kind === 'meeting') { signBox.classList.add('hidden'); mtgBox.classList.remove('hidden'); clsTitle.classList.add('hidden'); renderCols(); }
+  styleSync();
   root.append(h('div', { class: 'layout-2' }, settings,
     h('div', { class: 'panel collage-pv' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('h3', { style: { margin: 0 } }, '預覽'), zoomBar, pager), h('div', { class: 'ec-box ro-zoom' }, cv), pvInfo)));
   window.addEventListener('resize', () => { if (root.isConnected) schedule(); });
